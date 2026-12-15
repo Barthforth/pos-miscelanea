@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block titulo %}Corte #{{ t.id }} · POS Miscelánea{% endblock %}
+{% macro dif(valor) -%}
+  {%- if valor is none -%}<span class="tenue">—</span>
+  {%- elif valor == 0 -%}<strong>Cuadra</strong>
+  {%- elif valor > 0 -%}<strong>Sobran {{ valor | pesos }}</strong>
+  {%- else -%}<strong style="color:var(--error-texto)">Faltan {{ (-valor) | pesos }}</strong>
+  {%- endif -%}
+{%- endmacro %}
+{% block contenido %}
+{% set yo = request.state.usuario %}
+{% if yo.es_dueno %}<p><a href="/turnos">← Cortes</a></p>{% endif %}
+<h1>Corte del turno #{{ t.id }}</h1>
+{% if request.app.state.impresora.configurada %}
+<form method="post" action="/turnos/{{ t.id }}/imprimir" style="margin:-8px 0 8px"><button type="submit" class="secundario">Imprimir corte</button></form>
+{% endif %}
+<p class="tenue">Abierto {{ t.abierto_en | hora_local }} por {{ t.abierto_por.nombre }} · cerrado {{ t.cerrado_en | hora_local }} por {{ t.cerrado_por.nombre }}</p>
+
+<div class="tarjeta">
+  <div class="tenue">Efectivo</div>
+  <div class="total-grande">{{ dif(t.diferencia_efectivo) }}</div>
+  <table style="margin-top:8px">
+    <tbody>
+      <tr><td>Fondo inicial</td><td class="num">{{ c.fondo | pesos }}</td></tr>
+      <tr><td>+ Ventas en efectivo</td><td class="num">{{ c.cobrado["efectivo"] | pesos }}</td></tr>
+      {% if c.abonos["efectivo"] %}<tr><td>+ Abonos de fiado en efectivo</td><td class="num">{{ c.abonos["efectivo"] | pesos }}</td></tr>{% endif %}
+      {% if c.devuelto["efectivo"] %}<tr><td>− Devoluciones por cancelación</td><td class="num">{{ c.devuelto["efectivo"] | pesos }}</td></tr>{% endif %}
+      {% if c.entradas %}<tr><td>+ Entradas</td><td class="num">{{ c.entradas | pesos }}</td></tr>{% endif %}
+      {% if c.retiros %}<tr><td>− Retiros</td><td class="num">{{ c.retiros | pesos }}</td></tr>{% endif %}
+      <tr><th>= Debía haber</th><td class="num"><strong>{{ t.efectivo_esperado_centavos | pesos }}</strong></td></tr>
+      <tr><th>Contado</th><td class="num"><strong>{{ t.efectivo_contado_centavos | pesos }}</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Tarjeta (sistema)</span><br><strong>{{ t.tarjeta_esperada_centavos | pesos }}</strong></div>
+  <div><span class="tenue">Tarjeta (terminal)</span><br><strong>{{ t.tarjeta_terminal_centavos | pesos if t.tarjeta_terminal_centavos is not none else "no capturado" }}</strong></div>
+  <div><span class="tenue">Cuadre de tarjeta</span><br>{{ dif(t.diferencia_tarjeta) }}</div>
+  <div><span class="tenue">Transferencias</span><br><strong>{{ t.transferencia_esperada_centavos | pesos }}</strong></div>
+  <div><span class="tenue">Vendido (neto)</span><br><strong>{{ c.ventas | pesos }}</strong></div>
+  {% if c.fiado_otorgado or c.abonos_total %}
+  <div><span class="tenue">De lo vendido, fiado</span><br><strong>{{ c.fiado_otorgado | pesos }}</strong> <small class="tenue">(no entró dinero)</small></div>
+  <div><span class="tenue">Abonos de fiado</span><br><strong>{{ c.abonos_total | pesos }}</strong>{% if c.abonos["tarjeta"] or c.abonos["transferencia"] %} <small class="tenue">(tarjeta {{ c.abonos["tarjeta"] | pesos }} · transferencia {{ c.abonos["transferencia"] | pesos }}, ya incluidos arriba)</small>{% endif %}</div>
+  {% endif %}
+  <div><span class="tenue">Tickets</span><br><strong>{{ c.tickets }}</strong>{% if c.tickets_cancelados %} <small class="tenue">({{ c.tickets_cancelados }} cancelado{{ "s" if c.tickets_cancelados != 1 }} en el turno)</small>{% endif %}</div>
+</div>
+
+{% if t.notas %}<div class="tarjeta"><span class="tenue">Notas</span><br>{{ t.notas }}</div>{% endif %}
+
+{% if t.movimientos %}
+<h2 style="font-size:1.1rem">Entradas y retiros</h2>
+<table>
+  <thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th>Quién</th><th class="num">Monto</th></tr></thead>
+  <tbody>
+  {% for m in t.movimientos %}
+    <tr><td>{{ m.creado_en | hora_local("%H:%M") }}</td><td>{{ tipos[m.tipo] }}</td><td>{{ m.motivo }}</td><td>{{ m.usuario.nombre }}</td><td class="num">{{ m.monto_centavos | pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if ventas %}
+<h2 style="font-size:1.1rem">Tickets del turno</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Folio</th><th>Hora</th><th>Atendió</th><th>Pago</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for v in ventas %}
+    <tr>
+      <td><a href="/ventas/{{ v.id }}">{{ v.id }}</a></td>
+      <td>{{ v.pagada_en | hora_local("%d/%m %H:%M") }}</td>
+      <td>{{ v.usuario.nombre }}</td>
+      <td>{{ v.pagos | map(attribute="forma") | map("capitalize") | join(" + ") }}</td>
+      <td class="num">{% if v.estado == "cancelada" %}<s>{{ v.total_centavos | pesos }}</s> <span class="insignia pendiente">{{ "cancelada aquí" if v.turno_cancelacion_id == t.id else "cancelada después" }}</span>{% else %}{{ v.total_centavos | pesos }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+<p><a class="boton" href="/turno">Abrir el siguiente turno</a></p>
+{% endblock %}

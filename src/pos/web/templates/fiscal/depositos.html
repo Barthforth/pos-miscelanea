@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Depósitos de la terminal · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Depósitos de la terminal · {{ nombre }}</h1>
+{% include "fiscal/_menu.html" %}
+{% set accion = "/fiscal/depositos" %}{% include "fiscal/_selector.html" %}
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Ventas con tarjeta</div><strong>{{ e.ventas_tarjeta | pesos }}</strong></div>
+  <div><div class="tenue">Depositado + comisiones</div><strong>{{ e.depositos_terminal | pesos }}</strong></div>
+  <div><div class="tenue">Diferencia</div><strong>{% if r.diferencia_tarjeta == 0 %}cuadra{% else %}{{ r.diferencia_tarjeta | pesos }}{% endif %}</strong></div>
+</div>
+<p class="tenue">Captura cada depósito tal como aparece en el estado de cuenta de la terminal, con su comisión (y el IVA de la comisión, si lo descuentan).</p>
+
+<form method="post" action="/fiscal/depositos" class="tarjeta rejilla" style="max-width:720px" autocomplete="off">
+  <label>Fecha <input type="date" name="fecha" required></label>
+  <label>Monto depositado <input name="monto" inputmode="decimal" required placeholder="0.00"></label>
+  <label>Comisión descontada <input name="comision" inputmode="decimal" placeholder="0.00"></label>
+  <label>Notas <input name="notas"></label>
+  <div class="acciones"><button type="submit">Agregar depósito</button></div>
+</form>
+
+<table style="max-width:720px">
+  <thead><tr><th>Fecha</th><th class="num">Depositado</th><th class="num">Comisión</th><th>Notas</th><th></th></tr></thead>
+  <tbody>
+  {% for d in det.depositos %}
+    <tr><td>{{ d.fecha.strftime("%d/%m/%Y") }}</td><td class="num">{{ d.monto_centavos | pesos }}</td><td class="num">{{ d.comision_centavos | pesos }}</td><td>{{ d.notas or "" }}</td>
+      <td><form method="post" action="/fiscal/depositos/{{ d.id }}/borrar" onsubmit="return confirm('¿Borrar este depósito?')"><button type="submit" class="enlace">Borrar</button></form></td></tr>
+  {% else %}
+    <tr><td colspan="5" class="tenue">Sin depósitos capturados en el mes.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

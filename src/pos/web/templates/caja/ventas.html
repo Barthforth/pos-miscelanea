@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Ventas · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Ventas del {{ fecha.strftime("%d/%m/%Y") }}</h1>
+<form method="get" class="fila tarjeta">
+  <input type="date" name="dia" value="{{ fecha.isoformat() }}" max="{{ hoy.isoformat() }}">
+  <button type="submit" class="boton secundario">Ver</button>
+</form>
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Total cobrado</div><div class="total-grande">{{ r.total | pesos }}</div></div>
+  <div><div class="tenue">Tickets</div><strong>{{ r.tickets }}</strong>{% if r.canceladas %} <small class="tenue">(+{{ r.canceladas }} cancelados)</small>{% endif %}</div>
+  {% for clave, nombre in formas.items() %}
+    <div><div class="tenue">{{ nombre }}</div><strong>{{ r.por_forma[clave] | pesos }}</strong></div>
+  {% endfor %}
+  <div><div class="tenue">Tasa 16% (IVA)</div><strong>{{ r.total16 | pesos }}</strong> <small class="tenue">({{ r.iva16 | pesos }})</small></div>
+  <div><div class="tenue">Tasa 0%</div><strong>{{ r.total0 | pesos }}</strong></div>
+</div>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Folio</th><th>Hora</th><th>Atendió</th><th>Pago</th><th class="num">Total</th><th></th></tr></thead>
+  <tbody>
+  {% for v in ventas %}
+    <tr>
+      <td>{{ v.id }}</td>
+      <td>{{ v.pagada_en | hora_local("%H:%M") }}</td>
+      <td>{{ v.usuario.nombre }}</td>
+      <td>{{ v.pagos | map(attribute="forma") | map("capitalize") | join(" + ") }}</td>
+      <td class="num">{% if v.estado == "cancelada" %}<s>{{ v.total_centavos | pesos }}</s> <span class="insignia pendiente">cancelada</span>{% else %}{{ v.total_centavos | pesos }}{% endif %}</td>
+      <td><a href="/ventas/{{ v.id }}">Ver</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="tenue">Sin ventas este día.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

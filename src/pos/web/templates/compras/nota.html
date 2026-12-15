@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Nota de crédito · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras/notas">← Notas de crédito</a></p>
+<h1>Nota de crédito (vista previa)</h1>
+{% set f = prop.cfdi %}
+<div class="tarjeta">
+  <strong>{{ f.emisor_nombre }}</strong> <span class="tenue">· {{ f.emisor_rfc }}</span><br>
+  Nota {{ f.serie or "" }}{{ f.folio or "" }} del {{ f.fecha.strftime("%d/%m/%Y") }} · UUID <code>{{ f.uuid }}</code><br>
+  Forma: {{ formas.get(f.forma_pago, f.forma_pago or "—") }}{% if f.tipo_relacion %} · relación {{ f.tipo_relacion }}{% endif %}<br>
+  Total: <strong>{{ f.total | pesos }}</strong> (base 16%: {{ f.base16 | pesos }} · IVA 16%: {{ f.iva16 | pesos }}{% if f.base0 %} · base 0%: {{ f.base0 | pesos }}{% endif %})
+</div>
+{% if f.relacionados %}
+<p>Facturas relacionadas:</p>
+<ul>{% for u in f.relacionados %}<li><code>{{ u }}</code>
+  {% for c in prop.compras if c.uuid == u %} → <a href="/compras/{{ c.id }}">compra {{ c.id }}</a>{% endfor %}</li>{% endfor %}</ul>
+{% endif %}
+<p class="tenue">El IVA de la nota se <strong>resta</strong> del IVA acreditable del mes de su fecha ({{ f.fecha.strftime("%m/%Y") }}).</p>
+
+{% for e in prop.errores %}<div class="error">{{ e }}</div>{% endfor %}
+{% for a in prop.avisos %}<div class="alerta">{{ a }}</div>{% endfor %}
+
+{% if prop.lista %}
+<form method="post" action="/compras/nota/{{ token }}"><button type="submit" class="grande">Registrar nota de crédito</button></form>
+{% endif %}
+<p><a href="/compras/xml/subir">Subir otro archivo</a></p>
+{% endblock %}

@@ -1,0 +1,26 @@
+# Servicio de DESARROLLO (unidad de usuario) para Fedora.
+# Instalar:
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/systemd/pos-miscelanea-dev.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now pos-miscelanea-dev
+#   journalctl --user -u pos-miscelanea-dev -f
+# Supone el repo en ~/pos-miscelanea y uv en ~/.local/bin/uv.
+# Producción: deploy/systemd/pos-miscelanea.service (lo instala deploy/instalar.sh).
+
+[Unit]
+Description=POS Miscelanea (desarrollo)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/pos-miscelanea
+Environment=POS_DATA_DIR=%h/.local/share/pos-miscelanea
+Environment=POS_ENTORNO=dev
+ExecStartPre=%h/.local/bin/uv run --frozen alembic upgrade head
+ExecStart=%h/.local/bin/uv run --frozen uvicorn pos.main:crear_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

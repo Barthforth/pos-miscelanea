@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Configuración inicial · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Configuración inicial</h1>
+<p>Todavía no hay usuarios. Crea la cuenta del <strong>dueño</strong>: puede todo (precios, catálogo, cancelaciones, usuarios).</p>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="tarjeta rejilla" autocomplete="off">
+  <label>Nombre
+    <input name="nombre" value="{{ nombre or '' }}" required maxlength="40" autofocus>
+  </label>
+  <label>PIN (4 a 8 dígitos)
+    <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required>
+  </label>
+  <label>Repite el PIN
+    <input name="pin2" type="password" inputmode="numeric" pattern="\d{4,8}" required>
+  </label>
+  <div class="acciones"><button type="submit">Crear dueño</button></div>
+</form>
+{% endblock %}

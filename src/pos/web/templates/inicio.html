@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block contenido %}
+<h1>POS Miscelánea <small class="tenue">v{{ version }}</small></h1>
+{% if not hay_turno %}
+<div class="alerta">No hay turno de caja abierto. <a href="/turno">Abrir turno</a> (cuenta el fondo para dar cambio).</div>
+{% endif %}
+{% if respaldo and respaldo.atrasado %}
+<div class="error">
+  {% if respaldo.ultimo %}El último respaldo es del {{ respaldo.ultimo.fecha.strftime("%d/%m/%Y %H:%M") }} (hace más de un día).{% else %}Todavía no hay ningún respaldo de la base.{% endif %}
+  <a href="/respaldos">Respaldar ahora</a>
+</div>
+{% endif %}
+{% for p in globales %}
+<div class="{{ 'error' if p.vencido else 'alerta' }}">
+  Factura global pendiente del {{ p.periodo.nombre }} ({{ p.tickets }} ticket{{ "s" if p.tickets != 1 }}, {{ p.total | pesos }}):
+  {% if p.vencido %}el plazo venció{% else %}vence{% endif %} el {{ p.limite.strftime("%d/%m/%Y %H:%M") }}.
+  <a href="/fiscal/global/vista?dia={{ p.periodo.inicio.isoformat() }}">Prepararla</a>
+</div>
+{% endfor %}
+{% if por_acabarse %}
+<div class="alerta">
+  {{ por_acabarse }} producto{{ "s" if por_acabarse != 1 }} en el mínimo o abajo.
+  <a href="/inventario?filtro=acabarse">Ver cuáles</a>
+</div>
+{% endif %}
+<div class="fila" style="margin-bottom:16px">
+  <a class="boton" href="/caja">Ir a la caja</a>
+  <a class="boton secundario" href="/turno">Turno y corte</a>
+  <a class="boton secundario" href="/ventas">Ventas de hoy</a>
+  <a class="boton secundario" href="/catalogo">Catálogo</a>
+  <a class="boton secundario" href="/inventario">Inventario</a>
+</div>
+<div class="tarjeta">
+  <ul>
+    <li>Modo de diario SQLite: <code>{{ db.journal_mode }}</code></li>
+    <li>Llaves foráneas: <code>{{ "activas" if db.foreign_keys == "1" else "inactivas" }}</code></li>
+    <li>Migración: <code>{{ db.migracion or "sin aplicar — corre: uv run alembic upgrade head" }}</code></li>
+  </ul>
+</div>
+{% endblock %}

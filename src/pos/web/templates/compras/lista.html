@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Compras · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Compras</h1>
+
+<div class="tarjeta fila">
+  <form method="post" action="/compras/nueva" style="display:inline">
+    <button type="submit">+ Compra sin factura</button>
+  </form>
+  {% if rfc %}
+    <a class="boton" href="/compras/xml/subir">Importar factura (XML)</a>
+  {% endif %}
+  <span class="tenue" style="flex:1;min-width:240px">
+    Con factura: súbela como XML (así cuenta para el IVA acreditable). También se suben aquí los complementos de pago (facturas PPD) y las notas de crédito. <a href="/compras/notas">Notas de crédito</a>
+    Sin factura (central de abastos, tienda): captúrala a mano.
+  </span>
+</div>
+
+<form method="post" action="/compras/rfc" class="tarjeta fila" autocomplete="off">
+  <label style="flex-direction:row;align-items:center;gap:8px">RFC del negocio
+    <input name="rfc" value="{{ rfc or '' }}" maxlength="13" style="text-transform:uppercase;width:180px" required>
+  </label>
+  <button type="submit" class="boton secundario">Guardar</button>
+  <small class="tenue">Se usa para revisar que las facturas vengan a tu nombre.{% if not rfc %} <strong>Captúralo para poder importar XML.</strong>{% endif %}</small>
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead>
+    <tr><th>Compra</th><th>Fecha</th><th>Proveedor</th><th>Tipo</th><th>Pago</th><th class="num">Total</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for c in compras %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td>{{ c.fecha.strftime("%d/%m/%Y") }}</td>
+      <td>{{ c.proveedor.nombre if c.proveedor else "—" }}{% if c.proveedor and c.proveedor.rfc %}<br><small class="tenue">{{ c.proveedor.rfc }}</small>{% endif %}</td>
+      <td>{% if c.con_cfdi %}<span class="insignia">Factura {{ c.serie or "" }}{{ c.folio or "" }}</span>{% else %}Sin factura{% endif %}</td>
+      <td>{{ formas.get(c.forma_pago, c.forma_pago or "") }}{% if c.metodo_pago == "PPD" %} <span class="insignia pendiente">PPD</span>{% endif %}</td>
+      <td class="num">{{ c.total_centavos | pesos }}{% if c.estado == "cancelada" %} <span class="insignia">cancelada</span>{% endif %}</td>
+      <td><a href="/compras/{{ c.id }}">Ver</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7">Aún no hay compras registradas.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

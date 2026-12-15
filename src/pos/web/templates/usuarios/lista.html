@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Usuarios</h1>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Nombre</th><th>Rol</th><th>Estado</th><th>Nuevo PIN</th><th></th></tr></thead>
+  <tbody>
+  {% for u in usuarios %}
+    <tr>
+      <td>{{ u.nombre }}</td>
+      <td>{{ roles[u.rol] }}</td>
+      <td>{{ "Activo" if u.activo else "Inactivo" }}</td>
+      <td>
+        <form method="post" action="/usuarios/{{ u.id }}/pin" class="fila" autocomplete="off">
+          <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required class="chico" placeholder="PIN">
+          <button type="submit" class="boton secundario">Cambiar</button>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/usuarios/{{ u.id }}/activo">
+          <input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}">
+          <button type="submit" class="{{ 'peligro' if u.activo else 'boton secundario' }}">{{ "Desactivar" if u.activo else "Activar" }}</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 style="font-size:1.1rem;margin-top:24px">Acceso desde el celular</h2>
+<div class="tarjeta">
+  <p style="margin-top:0">Desde el celular, conectado al Wi-Fi del negocio, el dueño puede <strong>consultar</strong> ventas, inventario y reportes. Desde ahí no se cobra ni se cambia nada. Se entra con usuario y una <strong>contraseña</strong> aparte del PIN.</p>
+  {% if direcciones %}
+    <p>En el celular abre: <code style="font-size:1.1rem">{{ direcciones[0] }}</code></p>
+    {% if not en_red %}
+      <div class="error"><strong>Ahora mismo el celular no puede entrar:</strong> el POS se arrancó solo para esta laptop (127.0.0.1).
+        Arráncalo con <code>--host 0.0.0.0</code>, por ejemplo:<br>
+        <code>uv run uvicorn pos.main:crear_app --factory --host 0.0.0.0 --port {{ puerto }} --no-proxy-headers</code><br>
+        En Fedora, el servicio ya lo hace con <code>POS_HOST</code> en <code>/etc/pos-miscelanea/pos.env</code>.</div>
+    {% elif windows %}
+      <p class="tenue">Si el celular no abre la página en Windows: el firewall bloquea la entrada si el Wi-Fi está marcado como red <strong>pública</strong>. Márcala como <strong>privada</strong> (Configuración → Red e Internet → Wi-Fi → tu red) y permite Python cuando Windows lo pregunte.</p>
+    {% endif %}
+    <p class="tenue">El módem puede cambiar esta dirección. Si un día deja de abrir, vuelve a verla aquí. Para que no cambie, resérvale la IP a esta laptop en el módem. Escríbela completa, con <code>http://</code> al principio.</p>
+    {% if direcciones|length > 1 %}
+      <p class="tenue">Las otras direcciones ({% for d in direcciones[1:] %}<code>{{ d }}</code>{{ ", " if not loop.last }}{% endfor %}) suelen ser redes virtuales (WSL, VirtualBox, VPN): úsalas solo si la primera no abre.</p>
+    {% endif %}
+  {% else %}
+    <p class="tenue">No se encontró la dirección de esta laptop en la red local. Revisa que esté conectada al Wi-Fi.</p>
+  {% endif %}
+  <p class="tenue" style="margin-bottom:0">El servidor debe estar escuchando en la red local (ver docs/fase-09-movil.md). La conexión no va cifrada: úsala solo en el Wi-Fi del negocio, con contraseña de Wi-Fi.</p>
+</div>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Dueño</th><th>Celular</th><th>Contraseña (mínimo {{ contrasena_min }} caracteres, no solo números)</th><th></th></tr></thead>
+  <tbody>
+  {% for u in usuarios if u.es_dueno and u.activo %}
+    <tr>
+      <td>{{ u.nombre }}</td>
+      <td>{% if u.acceso_movil %}<span class="insignia">con acceso</span>{% else %}<span class="tenue">sin acceso</span>{% endif %}</td>
+      <td>
+        <form method="post" action="/usuarios/{{ u.id }}/contrasena" class="fila" autocomplete="off">
+          <input name="contrasena" type="password" required minlength="{{ contrasena_min }}" maxlength="128" placeholder="Contraseña" autocomplete="new-password">
+          <input name="contrasena2" type="password" required minlength="{{ contrasena_min }}" maxlength="128" placeholder="Repítela" autocomplete="new-password">
+          <button type="submit" class="boton secundario">{{ "Cambiar" if u.acceso_movil else "Dar acceso" }}</button>
+        </form>
+      </td>
+      <td>
+        {% if u.acceso_movil %}
+        <form method="post" action="/usuarios/{{ u.id }}/contrasena">
+          <input type="hidden" name="quitar" value="1">
+          <button type="submit" class="peligro">Quitar acceso</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 style="font-size:1.1rem;margin-top:24px">Agregar usuario</h2>
+<form method="post" action="/usuarios" class="tarjeta rejilla" autocomplete="off">
+  <label>Nombre <input name="nombre" required maxlength="40"></label>
+  <label>Rol
+    <select name="rol">
+      <option value="cajero">Cajero (cobra; no cambia precios ni cancela sin PIN del dueño)</option>
+      <option value="dueno">Dueño (todo)</option>
+    </select>
+  </label>
+  <label>PIN (4 a 8 dígitos) <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+  <div class="acciones"><button type="submit">Agregar</button></div>
+</form>
+{% endblock %}

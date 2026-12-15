@@ -1,0 +1,7 @@
+<form method="get" action="{{ accion }}" class="fila" style="gap:8px;margin-bottom:12px">
+  <a class="boton secundario" href="{{ accion }}?anio={{ anterior[0] }}&mes={{ anterior[1] }}">← {{ meses[anterior[1]-1] }}</a>
+  <select name="mes">{% for m in meses %}<option value="{{ loop.index }}" {{ "selected" if loop.index == mes }}>{{ m }}</option>{% endfor %}</select>
+  <input name="anio" type="number" min="2020" max="2100" value="{{ anio }}" class="chico">
+  <button type="submit">Ver</button>
+  <a class="boton secundario" href="{{ accion }}?anio={{ siguiente[0] }}&mes={{ siguiente[1] }}">{{ meses[siguiente[1]-1] }} →</a>
+</form>

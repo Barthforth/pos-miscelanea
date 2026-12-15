@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block titulo %}Fiscal {{ nombre }} · POS Miscelánea{% endblock %}
+{% block contenido %}
+<style>
+  .cuadro { max-width: 640px; }
+  .cuadro tr.total td { font-weight: 700; border-top: 2px solid var(--borde); }
+  h2 { font-size: 1.1rem; margin-top: 20px; }
+</style>
+<h1>Fiscal · {{ nombre }}</h1>
+{% include "fiscal/_menu.html" %}
+{% set accion = "/fiscal" %}{% include "fiscal/_selector.html" %}
+
+{% for a in r.avisos %}<div class="alerta">{{ a }}</div>{% endfor %}
+
+<p class="fila" style="gap:8px">
+  <a class="boton" href="/fiscal/{{ anio }}/{{ mes }}/imprimir" target="_blank">Imprimir / PDF</a>
+  <a class="boton secundario" href="/fiscal/{{ anio }}/{{ mes }}/resumen.csv">Resumen CSV</a>
+  <a class="boton secundario" href="/fiscal/{{ anio }}/{{ mes }}/compras.csv">Compras y notas CSV</a>
+</p>
+
+{% include "fiscal/_cuadro.html" %}
+
+<h2>Datos que da el contador</h2>
+<form method="post" action="/fiscal/{{ anio }}/{{ mes }}/datos" class="tarjeta rejilla" style="max-width:640px">
+  <label>IVA retenido <input name="iva_retenido" inputmode="decimal" value="{{ e.iva_retenido | pesos_plano if e.iva_retenido else '' }}" placeholder="0.00"></label>
+  <label>Saldo a favor aplicado <input name="saldo_favor" inputmode="decimal" value="{{ e.saldo_favor_aplicado | pesos_plano if e.saldo_favor_aplicado else '' }}" placeholder="0.00"></label>
+  <label style="grid-column:1/-1">Notas <input name="notas" value="{{ det.datos.notas if det.datos and det.datos.notas else '' }}"></label>
+  <div class="acciones"><button type="submit">Guardar</button></div>
+  <small class="tenue" style="grid-column:1/-1">Solo se capturan si el contador los indica. El sistema no los calcula.</small>
+</form>
+
+<h2>Compras pagadas en el mes</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha de pago</th><th>Proveedor</th><th>Factura</th><th>Origen</th><th>Forma</th><th class="num">Pagado</th><th class="num">Base 16%</th><th class="num">IVA</th><th></th></tr></thead>
+  <tbody>
+  {% for f in det.pagos %}{% set p = f.pago %}{% set c = p.compra %}
+    <tr {% if not f.acreditable %}class="tenue"{% endif %}>
+      <td>{{ p.fecha_pago.strftime("%d/%m/%Y") }}</td>
+      <td>{{ c.proveedor.nombre if c.proveedor else "" }}</td>
+      <td><a href="/compras/{{ c.id }}">{{ c.serie or "" }}{{ c.folio or c.id }}</a></td>
+      <td>{{ "PUE" if p.origen == "pue" else "Complemento" }}{% if p.iva_proporcional %} <span class="insignia">IVA proporcional</span>{% endif %}</td>
+      <td>{{ formas.get(p.forma_pago, p.forma_pago or "—") }}</td>
+      <td class="num">{{ p.monto_centavos | pesos }}</td>
+      <td class="num">{{ p.base16_centavos | pesos }}</td>
+      <td class="num">{{ p.iva16_centavos | pesos }}</td>
+      <td>{% if not f.acreditable %}<span class="insignia pendiente">no acreditable</span> <small>{{ f.motivo }}</small>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="tenue">Sin compras con factura pagadas en el mes.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if det.compras_sin_factura %}<p class="tenue">Compras sin factura del mes: {{ det.compras_sin_factura | pesos }} (no dan IVA acreditable).</p>{% endif %}
+
+{% if det.notas %}
+<h2>Notas de crédito del mes</h2>
+<table>
+  <thead><tr><th>Fecha</th><th>Proveedor</th><th>UUID</th><th class="num">Total</th><th class="num">IVA que resta</th></tr></thead>
+  <tbody>
+  {% for n in det.notas %}
+    <tr><td>{{ n.fecha.strftime("%d/%m/%Y") }}</td><td>{{ n.proveedor.nombre }}</td><td><code>{{ n.uuid }}</code></td><td class="num">{{ n.total_centavos | pesos }}</td><td class="num">−{{ n.iva16_centavos | pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if det.ppd_pendientes %}
+<h2>Facturas PPD sin pagar por completo</h2>
+<ul>{% for c in det.ppd_pendientes %}<li><a href="/compras/{{ c.id }}">{{ c.proveedor.nombre if c.proveedor else "" }} · {{ c.serie or "" }}{{ c.folio or c.id }} · {{ c.fecha.strftime("%d/%m/%Y") }} · {{ c.total_centavos | pesos }}</a></li>{% endfor %}</ul>
+<p class="tenue">Cuando les pagues, pide el complemento de pago al proveedor y súbelo en «Subir XML».</p>
+{% endif %}
+
+{% if det.fiado.total %}
+<h2>Cobros de fiado incluidos en este mes</h2>
+<p>{{ det.fiado.total | pesos }} cobrados en abonos: tasa 16% {{ det.fiado.total16 | pesos }} (base {{ det.fiado.base16 | pesos }} + IVA {{ det.fiado.iva16 | pesos }}) · tasa 0% {{ det.fiado.total0 | pesos }}.</p>
+<p class="tenue">Ya están sumados en las ventas de arriba. Lo fiado cuenta cuando se cobra, no cuando se vende (propuesta: la confirma el contador).</p>
+{% endif %}
+
+{% if det.canceladas_despues %}
+<h2>Ventas canceladas después de cerrar el mes</h2>
+<ul>{% for v in det.canceladas_despues %}<li><a href="/ventas/{{ v.id }}">Ticket {{ v.id }}</a> · {{ v.total_centavos | pesos }} · cancelado el {{ v.cancelada_en | hora_local }}</li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

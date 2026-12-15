@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Complemento de pago · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras">← Compras</a></p>
+<h1>Complemento de pago (vista previa)</h1>
+{% set f = prop.complemento.cfdi %}
+<div class="tarjeta">
+  <strong>{{ f.emisor_nombre }}</strong> <span class="tenue">· {{ f.emisor_rfc }}</span><br>
+  Complemento {{ f.serie or "" }}{{ f.folio or "" }} del {{ f.fecha.strftime("%d/%m/%Y") }} · Pagos {{ prop.complemento.version_pagos }} · UUID <code>{{ f.uuid }}</code>
+</div>
+<p class="tenue">Cada factura PPD que paga este complemento cuenta para el IVA acreditable del mes de la <strong>fecha de pago</strong>.</p>
+
+{% for e in prop.errores %}<div class="error">{{ e }}</div>{% endfor %}
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Factura pagada</th><th>Fecha de pago</th><th>Forma</th><th class="num">Saldo anterior</th><th class="num">Pagado</th><th class="num">Base 16%</th><th class="num">IVA 16%</th></tr></thead>
+  <tbody>
+  {% for fila in prop.filas %}{% set d = fila.documento %}
+    <tr>
+      <td>{% if fila.compra %}<a href="/compras/{{ fila.compra.id }}">{{ fila.compra.proveedor.nombre if fila.compra.proveedor else "" }} · {{ fila.compra.serie or "" }}{{ fila.compra.folio or fila.compra.id }}</a>{% endif %}
+        <br><small class="tenue"><code>{{ d.uuid_factura }}</code>{% if d.num_parcialidad %} · parcialidad {{ d.num_parcialidad }}{% endif %}</small>
+        {% for e in fila.errores %}<div class="error" style="margin:6px 0 0">{{ e }}</div>{% endfor %}</td>
+      <td>{{ d.fecha_pago.strftime("%d/%m/%Y") }}</td>
+      <td>{{ formas.get(d.forma_pago, d.forma_pago or "—") }}</td>
+      <td class="num">{{ fila.saldo_anterior | pesos if fila.compra else "" }}</td>
+      <td class="num">{{ d.importe_pagado | pesos }}</td>
+      <td class="num">{{ fila.base16 | pesos }}</td>
+      <td class="num">{{ fila.iva16 | pesos }}{% if fila.proporcional %} <span class="insignia" title="El complemento no desglosa el IVA: se calcula en proporción a lo pagado">proporcional</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if prop.lista %}
+<form method="post" action="/compras/pago/{{ token }}" style="margin-top:12px">
+  <button type="submit" class="grande">Registrar pago</button>
+</form>
+{% else %}
+<p class="tenue">Corrige lo marcado (por ejemplo, importa primero la factura) y vuelve a subir el complemento.</p>
+{% endif %}
+<p><a href="/compras/xml/subir">Subir otro archivo</a></p>
+{% endblock %}

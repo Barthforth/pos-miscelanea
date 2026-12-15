@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block titulo %}{{ cuenta.cliente.nombre }} · Fiado · POS Miscelánea{% endblock %}
+{% block contenido %}
+{% set c = cuenta.cliente %}
+<p><a href="/fiado">← Fiado</a></p>
+<h1>{{ c.nombre }}{% if not c.activo %} <span class="insignia pendiente">BAJA</span>{% endif %}</h1>
+{% if c.telefono or c.notas %}<p class="tenue" style="margin-top:-8px">{{ c.telefono or "" }}{{ " · " if c.telefono and c.notas }}{{ c.notas or "" }}</p>{% endif %}
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Debe</span><br><strong class="total-grande">{{ cuenta.saldo | pesos }}</strong></div>
+  <div><span class="tenue">Límite</span><br><strong>{{ c.limite_centavos | pesos }}</strong></div>
+  <div><span class="tenue">Le puedes fiar</span><br><strong>{{ cuenta.disponible | pesos if c.activo else "—" }}</strong></div>
+  {% if request.app.state.impresora.configurada %}
+  <form method="post" action="/fiado/{{ c.id }}/imprimir"><button type="submit" class="secundario">Imprimir estado de cuenta</button></form>
+  {% endif %}
+</div>
+
+<div class="rejilla-2">
+<section>
+  {% if cuenta.saldo > 0 %}
+  <h2 style="font-size:1.1rem">Registrar abono</h2>
+  <form method="post" action="/fiado/{{ c.id }}/abono" class="tarjeta rejilla" autocomplete="off" id="form-abono">
+    <label>Abona <input name="monto" id="monto" required inputmode="decimal" placeholder="0.00" autofocus style="font-size:1.3rem"></label>
+    <label>Forma
+      <select name="forma" id="forma">
+        {% for k, n in formas.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
+      </select>
+    </label>
+    <label id="lbl-recibido">Recibido (efectivo) <input name="recibido" id="recibido" inputmode="decimal" placeholder="Igual al abono"></label>
+    <div class="fila" style="align-items:end">
+      <button type="button" class="boton secundario" id="todo" data-centavos="{{ cuenta.saldo }}">Todo ({{ cuenta.saldo | pesos }})</button>
+    </div>
+    <div class="acciones"><button type="submit">Registrar abono</button></div>
+  </form>
+  {% else %}
+  <div class="tarjeta"><strong>No debe nada.</strong></div>
+  {% endif %}
+
+  {% if pendientes %}
+  <h2 style="font-size:1.1rem">Tickets por pagar</h2>
+  <table>
+    <thead><tr><th>Ticket</th><th>Fecha</th><th class="num">Total</th><th class="num">Falta</th></tr></thead>
+    <tbody>
+    {% for v, falta in pendientes %}
+      <tr><td><a href="/ventas/{{ v.id }}">#{{ v.id }}</a></td><td>{{ v.pagada_en | hora_local }}</td><td class="num">{{ v.total_centavos | pesos }}</td><td class="num">{{ falta | pesos }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="tenue"><small>Los abonos se aplican primero a los tickets más antiguos.</small></p>
+  {% endif %}
+</section>
+
+<section>
+  <h2 style="font-size:1.1rem">Estado de cuenta</h2>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Cargo</th><th class="num">Abono</th><th class="num">Saldo</th></tr></thead>
+    <tbody>
+    {% for m in movimientos | reverse %}
+      <tr{% if not m.vigente %} class="tenue"{% endif %}>
+        <td>{{ m.fecha | hora_local }}</td>
+        <td>
+          {% if m.venta %}<a href="/ventas/{{ m.venta.id }}">{{ m.descripcion }}</a>{% else %}{{ m.descripcion }}{% endif %}
+          {% if m.registro and m.registro.estado == "anulado" %}<br><small>{{ m.registro.motivo_anulacion }}</small>{% endif %}
+          {% if m.registro and m.registro.estado == "vigente" %}
+            <details><summary class="tenue"><small>Anular</small></summary>
+              <form method="post" action="/fiado/abonos/{{ m.registro.id }}/anular" class="fila" autocomplete="off" style="margin-top:6px">
+                <input name="motivo" required placeholder="Motivo" style="min-width:120px">
+                <input name="pin_dueno" type="password" inputmode="numeric" required placeholder="PIN del dueño" class="chico">
+                <button type="submit" class="peligro">Anular</button>
+              </form>
+              <small class="tenue">Solo abonos del turno abierto.</small>
+            </details>
+          {% endif %}
+        </td>
+        <td class="num">{{ m.cargo | pesos if m.cargo else "" }}</td>
+        <td class="num">{{ m.abono | pesos if m.abono else "" }}</td>
+        <td class="num">{{ m.saldo | pesos }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="tenue">Sin movimientos.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if yo.es_dueno %}
+  <details class="tarjeta" style="margin-top:16px">
+    <summary><strong>Editar cliente</strong></summary>
+    <form method="post" action="/fiado/{{ c.id }}/editar" class="rejilla" autocomplete="off" style="margin-top:8px">
+      <label>Nombre <input name="nombre" value="{{ c.nombre }}" required maxlength="80"></label>
+      <label>Límite <input name="limite" value="{{ '%.2f' % (c.limite_centavos / 100) }}" required inputmode="decimal"></label>
+      <label>Teléfono <input name="telefono" value="{{ c.telefono or '' }}" maxlength="20"></label>
+      <label>Notas <input name="notas" value="{{ c.notas or '' }}" maxlength="300"></label>
+      <label class="fila"><input type="checkbox" name="activo" value="1" {{ "checked" if c.activo }}> Se le sigue fiando</label>
+      <div class="acciones"><button type="submit">Guardar</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+</div>
+
+<script>
+(function () {
+  const forma = document.getElementById('forma'), lbl = document.getElementById('lbl-recibido');
+  const todo = document.getElementById('todo'), monto = document.getElementById('monto');
+  if (forma) forma.addEventListener('change', () => { lbl.hidden = forma.value !== 'efectivo'; });
+  if (todo) todo.addEventListener('click', () => { monto.value = (parseInt(todo.dataset.centavos, 10) / 100).toFixed(2); monto.focus(); });
+})();
+</script>
+{% endblock %}

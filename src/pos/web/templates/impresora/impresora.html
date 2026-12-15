@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Impresora · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Impresora de tickets</h1>
+<p class="tenue" style="margin-top:-8px">El POS habla ESC/POS, el idioma de casi todas las impresoras térmicas de 58 y 80 mm. Si la impresora falla, la venta queda cobrada igual y solo se avisa.</p>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Configuración actual</h2>
+  <p style="margin:0"><strong>{{ imp.descripcion }}</strong></p>
+  {% if imp.configurada %}
+    <p class="tenue" style="margin:6px 0 0">Papel de {{ imp.papel_mm }} mm ({{ imp.ancho }} columnas) ·
+      {{ "imprime solo al cobrar" if imp.automatica else "se imprime con el botón del comprobante" }} ·
+      {{ "abre el cajón con pagos en efectivo" if imp.cajon else "sin cajón de dinero" }}</p>
+    <div class="fila" style="margin-top:10px;gap:8px">
+      <form method="post" action="/impresora/prueba"><button type="submit">Imprimir prueba</button></form>
+      {% if imp.cajon %}<form method="post" action="/impresora/cajon"><button type="submit" class="secundario">Abrir cajón</button></form>{% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Encabezado y pie del ticket</h2>
+  <form method="post" action="/impresora/textos" class="rejilla" autocomplete="off">
+    <label>Encabezado (el primer renglón sale grande: el nombre de la tienda)
+      <textarea name="encabezado" rows="4" maxlength="400" placeholder="Miscelánea …&#10;Calle y número, colonia&#10;Puebla, Pue.">{{ encabezado }}</textarea></label>
+    <label>Pie
+      <textarea name="pie" rows="2" maxlength="400">{{ pie }}</textarea></label>
+    <div class="acciones"><button type="submit">Guardar</button></div>
+  </form>
+  <small class="tenue">Si ya está dado de alta el RFC de la factura global, sale abajo del encabezado. El ticket no es factura: el desglose de IVA es el mismo que se guardó al cobrar.</small>
+</div>
+
+{% if imp.vistas %}
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Últimos tickets enviados (vista previa en texto)</h2>
+  {% for t in imp.vistas %}
+    <details {% if loop.first %}open{% endif %}><summary>Ticket {{ loop.index }}{{ " (el más reciente)" if loop.first }}</summary>
+      <pre style="background:var(--fondo-suave, #f6f6f6);padding:8px;display:inline-block;font-size:.85rem">{{ t }}</pre>
+    </details>
+  {% endfor %}
+  <small class="tenue">Se borran al reiniciar el POS. La letra grande se ve con espacios entre letras.</small>
+</div>
+{% endif %}
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Cómo configurarla</h2>
+  <p style="margin-top:0">Se configura en el archivo <code>.env</code> del programa (en Fedora: <code>/etc/pos-miscelanea/pos.env</code>) y se reinicia el POS:</p>
+  <table>
+    <thead><tr><th>Ajuste</th><th>Valor actual</th><th>Qué es</th></tr></thead>
+    <tbody>
+      <tr><td><code>POS_IMPRESORA</code></td><td><code>{{ ajustes.impresora or "(vacío)" }}</code></td><td>USB en Fedora: <code>/dev/usb/lp0</code>. Red: <code>tcp:192.168.1.60:9100</code>. <code>simulada</code> para probar sin aparato. Vacío = sin impresora.</td></tr>
+      <tr><td><code>POS_IMPRESORA_PAPEL</code></td><td><code>{{ ajustes.impresora_papel }}</code></td><td>Ancho del rollo: <code>58</code> u <code>80</code> (mm).</td></tr>
+      <tr><td><code>POS_IMPRESORA_CODIFICACION</code></td><td><code>{{ ajustes.impresora_codificacion }}</code></td><td>Tabla para acentos y ñ. Casi siempre <code>cp850</code>.</td></tr>
+      <tr><td><code>POS_IMPRESORA_TABLA</code></td><td><code>{{ ajustes.impresora_tabla }}</code></td><td>Número de esa tabla en la impresora (PC850 suele ser <code>2</code>; viene en la hoja de autoprueba).</td></tr>
+      <tr><td><code>POS_IMPRESORA_CAJON</code></td><td><code>{{ ajustes.impresora_cajon }}</code></td><td><code>true</code> si hay cajón de dinero conectado a la impresora.</td></tr>
+      <tr><td><code>POS_IMPRESORA_AUTOMATICA</code></td><td><code>{{ ajustes.impresora_automatica }}</code></td><td><code>true</code> = imprimir el ticket en cuanto se cobra.</td></tr>
+    </tbody>
+  </table>
+  <p class="tenue" style="margin-bottom:0">Si los acentos salen como otros símbolos, cambia la tabla (prueba 2, 16 o 19) y vuelve a imprimir la prueba.</p>
+</div>
+{% endblock %}

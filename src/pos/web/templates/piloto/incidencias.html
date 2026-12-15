@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Problemas reportados · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/piloto">← Piloto</a></p>
+<h1>Problemas reportados</h1>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>#</th><th>Fecha</th><th>Quién</th><th>Gravedad</th><th>Qué pasó</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for i in incidencias %}
+    <tr{% if i.estado == "resuelta" %} class="tenue"{% endif %}>
+      <td>{{ i.id }}</td>
+      <td style="white-space:nowrap">{{ i.creado_en | hora_local }}</td>
+      <td>{{ i.usuario.nombre }}</td>
+      <td>{% if i.gravedad == "bloquea" %}<span class="insignia pendiente">bloquea</span>{% else %}{{ i.gravedad }}{% endif %}</td>
+      <td>{{ i.descripcion }}{% if i.pantalla %}<br><small class="tenue">{{ i.pantalla }}</small>{% endif %}</td>
+      <td>
+        {% if i.estado == "resuelta" %}
+          Resuelta {{ i.resuelta_en | hora_local }} por {{ i.resuelta_por.nombre }}<br><small>{{ i.resolucion }}</small>
+        {% else %}
+          <form method="post" action="/incidencias/{{ i.id }}/resolver" class="fila" autocomplete="off">
+            <input name="resolucion" required placeholder="Cómo se resolvió" style="min-width:140px">
+            <button type="submit" class="boton secundario">Resolver</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="tenue">Nadie ha reportado problemas.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

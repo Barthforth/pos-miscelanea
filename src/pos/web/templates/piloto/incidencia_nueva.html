@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Reportar problema · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportar un problema</h1>
+<p class="tenue" style="margin-top:-8px">Cuenta qué pasó con tus palabras. Le llega al dueño; no cambia nada en las ventas.</p>
+<form method="post" action="/incidencias" class="tarjeta rejilla" autocomplete="off">
+  <label>¿Qué pasó? <textarea name="descripcion" required minlength="5" maxlength="1000" rows="4" autofocus placeholder="Ej.: el lector no leyó el código del jabón y tuve que buscarlo por nombre"></textarea></label>
+  <fieldset style="border:0;padding:0">
+    <legend>¿Qué tan grave?</legend>
+    {% for k, n in gravedades.items() %}<label class="fila"><input type="radio" name="gravedad" value="{{ k }}" required {{ "checked" if k == "estorba" }}> {{ n }}</label>{% endfor %}
+  </fieldset>
+  {% if pantalla %}<input type="hidden" name="pantalla" value="{{ pantalla }}"><p class="tenue" style="margin:0"><small>Pantalla: {{ pantalla }}</small></p>{% endif %}
+  <div class="acciones"><button type="submit">Enviar</button> <a href="{{ pantalla or '/' }}">Cancelar</a></div>
+</form>
+{% endblock %}

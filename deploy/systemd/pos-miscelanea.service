@@ -1,0 +1,54 @@
+# Servicio de PRODUCCIÓN (Fedora). Lo instala deploy/instalar.sh.
+#   Código:        /opt/pos-miscelanea (solo lectura para el servicio)
+#   Datos:         /var/lib/pos-miscelanea (base, respaldos, secreto de sesión)
+#   Configuración: /etc/pos-miscelanea/pos.env
+#   Usuario:       pos (sin shell; grupos dialout para la báscula y lp para la impresora USB)
+# Ver registros: journalctl -u pos-miscelanea -f
+
+[Unit]
+Description=POS Miscelanea
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pos
+Group=pos
+SupplementaryGroups=dialout lp
+WorkingDirectory=/opt/pos-miscelanea
+EnvironmentFile=/etc/pos-miscelanea/pos.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=pos-miscelanea
+StateDirectoryMode=0700
+UMask=0077
+ExecStartPre=/opt/pos-miscelanea/.venv/bin/alembic upgrade head
+# --no-proxy-headers: la IP real decide si es la caja o el celular (nadie puede falsearla
+# con X-Forwarded-For).
+ExecStart=/opt/pos-miscelanea/.venv/bin/uvicorn pos.main:crear_app --factory --host ${POS_HOST} --port ${POS_PORT} --no-proxy-headers $POS_TLS_ARGS
+Restart=always
+RestartSec=3
+
+# Endurecimiento: el proceso solo puede escribir en su carpeta de datos.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pos-miscelanea
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+AmbientCapabilities=
+# La báscula (puerto serie) y la impresora (/dev/usb/lp0) son dispositivos: no se usa PrivateDevices.
+
+[Install]
+WantedBy=multi-user.target

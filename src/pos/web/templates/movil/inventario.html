@@ -1,0 +1,25 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Inventario · Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Inventario</h1>
+<form method="get" class="fila" style="margin-bottom:10px">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código" maxlength="60" style="flex:1" autocapitalize="off">
+  <button type="submit">Buscar</button>
+</form>
+<p class="tenue">{% if q %}Resultados para «{{ q }}» · <a href="/m/inventario">ver por acabarse</a>{% else %}Por acabarse (existencia en el mínimo o menos){% endif %}</p>
+
+<ul class="lista">
+  {% for p in productos %}
+    <li>
+      <span>{{ p.nombre }}<br><small class="tenue">{{ p.precio_centavos | pesos }}{% if p.minimo_milesimas is not none %} · mínimo {{ p.minimo_milesimas | existencia(p.unidad_venta) }}{% endif %}</small></span>
+      <span class="num">
+        {% if p.existencia_milesimas < 0 %}<span class="insignia">negativo</span><br>{% elif p.minimo_milesimas is not none and p.existencia_milesimas <= p.minimo_milesimas %}<span class="insignia">por acabarse</span><br>{% endif %}
+        {{ p.existencia_milesimas | existencia(p.unidad_venta) }}
+      </span>
+    </li>
+  {% else %}
+    <li class="tenue">{{ "Sin resultados." if q else "Nada por acabarse." }}</li>
+  {% endfor %}
+</ul>
+{% if mas %}<p class="tenue">Hay más resultados; escribe una búsqueda más precisa.</p>{% endif %}
+{% endblock %}

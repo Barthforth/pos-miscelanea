@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titulo %}Factura global {{ fg.serie }}-{{ fg.folio }} · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/fiscal/global">← Factura global</a></p>
+<h1>Factura global {{ fg.serie }}-{{ fg.folio }} <span class="insignia {{ 'pendiente' if fg.estado == 'preparada' or fg.situacion == 'cancelada' }}">{{ fg.situacion }}</span></h1>
+<p>{{ periodicidades[fg.periodicidad] }} · {{ fg.fecha_inicio.strftime("%d/%m/%Y") }}{% if fg.fecha_fin != fg.fecha_inicio %} al {{ fg.fecha_fin.strftime("%d/%m/%Y") }}{% endif %}
+  · mes {{ "%02d" | format(fg.mes) }}/{{ fg.anio }}<br>
+  <small class="tenue">Preparó {{ fg.creada_por.nombre }} el {{ fg.creada_en | hora_local }}</small></p>
+
+{% if fg.estado == "preparada" %}
+  <div class="{{ 'error' if ahora > limite else 'alerta' }}">{{ aviso }} Plazo para timbrar: {{ limite.strftime("%d/%m/%Y %H:%M") }}{% if ahora > limite %} (vencido){% endif %}.</div>
+  {% if fg.en_cola %}
+  <div class="error"><strong>En cola:</strong> {{ fg.intentos_timbrado }} intento{{ "s" if fg.intentos_timbrado != 1 }} sin éxito (último {{ fg.intento_timbrado_en | hora_local }}).
+    {% if fg.error_timbrado %}<br>{{ fg.error_timbrado }}{% endif %}
+    {% if fg.por_verificar %}<br><strong>Por verificar:</strong> la conexión se cortó después de enviar, así que quizá sí se timbró. Al volver a timbrar, el POS primero busca la serie-folio {{ fg.serie }}-{{ fg.folio }} en el proveedor para no timbrar dos veces.{% endif %}</div>
+  {% endif %}
+{% elif fg.situacion == "cancelada" %}
+  <div class="error"><strong>Cancelada</strong> el {{ fg.cancelada_en | hora_local }} por {{ fg.cancelada_por.nombre }} · motivo {{ fg.motivo_cancelacion }} ({{ motivos_cancelacion.get(fg.motivo_cancelacion, "") }}): {{ fg.nota_cancelacion }}<br>
+    UUID <code>{{ fg.uuid }}</code>{% if fg.timbrado_pruebas %} · era de prueba: se canceló solo en el POS{% endif %}{% if fg.acuse_cancelacion %} · acuse guardado en <code>{{ fg.acuse_cancelacion }}</code>{% endif %}<br>
+    Tickets liberados: {{ fg.ventas_liberadas or "ninguno" }}. Vuelven a aparecer en los periodos pendientes para preparar otra global.</div>
+{% elif fg.estado == "timbrada" %}
+  <div class="{{ 'alerta' if fg.timbrado_pruebas else 'ok' }}">{% if fg.timbrado_pruebas %}<strong>TIMBRADO DE PRUEBA: no tiene validez fiscal.</strong> {% endif %}Timbrada el {{ fg.timbrada_en | hora_local }} · UUID <code>{{ fg.uuid }}</code>{% if fg.archivo_xml %} · XML en <code>{{ fg.archivo_xml }}</code>{% endif %}</div>
+  {% if fg.error_timbrado %}<div class="alerta">{{ fg.error_timbrado }}</div>{% endif %}
+{% else %}
+  <div class="error">Descartada el {{ fg.descartada_en | hora_local }} por {{ fg.descartada_por.nombre }}: {{ fg.motivo_descarte }}</div>
+{% endif %}
+{% if canceladas %}
+  <div class="error">{{ canceladas | length }} venta(s) de esta factura se cancelaron después de prepararla
+    ({% for v in canceladas %}<a href="/ventas/{{ v.id }}">{{ v.id }}</a>{{ ", " if not loop.last }}{% endfor %}).
+    {% if fg.estado == "preparada" %}Descártala y vuelve a prepararla.{% else %}Consúltalo con el contador.{% endif %}</div>
+{% endif %}
+
+{% with tickets=fg.tickets, base16=fg.base16_centavos, iva16=fg.iva16_centavos, base0=fg.base0_centavos, forma=fg.forma_pago %}{% include "factura_global/_cuadro.html" %}{% endwith %}
+
+<p class="fila" style="gap:8px">
+  {% if fg.estado == "preparada" or fg.archivo_xml %}
+  <a class="boton secundario" href="/fiscal/global/{{ fg.id }}/xml">{{ "XML timbrado" if fg.estado == "timbrada" else "XML sin timbrar" }}</a>
+  {% if fg.situacion != "cancelada" %}<a class="boton secundario" href="/fiscal/global/{{ fg.id }}/csv">Conceptos CSV</a>{% endif %}
+  {% endif %}
+</p>
+
+{% if fg.estado == "preparada" %}
+<div class="tarjeta" style="max-width:640px">
+  <form method="post" action="/fiscal/global/{{ fg.id }}/timbrar" style="margin-bottom:12px">
+    <button type="submit" {{ "disabled" if not facturador.conectado }}>{{ "Reintentar timbrado" if fg.en_cola else "Timbrar" }}</button>
+    {% if facturador.conectado %}<small class="tenue">Con {{ facturador.nombre }}{% if facturador.pruebas %} (de prueba: sin validez fiscal){% endif %}. Revisa antes el XML y el CSV.</small>
+    {% else %}<small class="tenue">{{ facturador.descripcion }}</small>{% endif %}
+  </form>
+  {% if fg.por_verificar and facturador.conectado %}
+  <details style="margin-bottom:12px"><summary>Timbrar de todos modos (sin verificar)</summary>
+    <form method="post" action="/fiscal/global/{{ fg.id }}/timbrar" style="margin-top:6px">
+      <input type="hidden" name="forzar" value="1">
+      <label><input type="checkbox" required> Ya busqué la serie-folio {{ fg.serie }}-{{ fg.folio }} en el panel de Facturama y <strong>no existe</strong>.</label>
+      <button type="submit" class="peligro">Timbrar de todos modos</button>
+    </form>
+    <small class="tenue">Si ya existía, se timbraría dos veces y habría que cancelar una.</small>
+  </details>
+  {% endif %}
+  <details><summary>Descartar (libera las ventas)</summary>
+    <form method="post" action="/fiscal/global/{{ fg.id }}/descartar" class="fila" style="margin-top:6px">
+      <input name="motivo" required minlength="3" placeholder="Motivo"><button type="submit" class="peligro">Descartar</button>
+    </form></details>
+</div>
+{% endif %}
+
+{% if fg.estado == "timbrada" and fg.situacion != "cancelada" %}
+<div class="tarjeta" style="max-width:640px">
+  {% if not fg.archivo_xml %}
+  <form method="post" action="/fiscal/global/{{ fg.id }}/bajar-xml" style="margin-bottom:12px"><button type="submit">Bajar XML del proveedor</button></form>
+  {% endif %}
+  <details><summary>Cancelar esta factura {{ "(era de prueba: solo en el POS)" if fg.timbrado_pruebas else "ante el SAT" }}</summary>
+    <form method="post" action="/fiscal/global/{{ fg.id }}/cancelar" class="rejilla" style="margin-top:8px" autocomplete="off">
+      <label>Motivo SAT <select name="motivo" required>{% for k, t in motivos_cancelacion.items() %}<option value="{{ k }}">{{ k }} · {{ t }}</option>{% endfor %}</select></label>
+      <label>Por qué se cancela <input name="nota" required minlength="3" maxlength="300"></label>
+      <label>PIN del dueño <input name="pin_dueno" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+      <div class="acciones"><button type="submit" class="peligro">Cancelar factura</button></div>
+    </form>
+    <small class="tenue">Al cancelar, sus tickets quedan libres y se prepara otra global con ellos. Cuál motivo usar y cómo rehacerla: confirmarlo con el contador.</small>
+  </details>
+</div>
+{% endif %}
+
+<h2 style="font-size:1.1rem">Tickets incluidos</h2>
+<div class="tabla-scroll"><table style="max-width:760px">
+  <thead><tr><th>Ticket</th><th>Cobro</th><th class="num">Base 16%</th><th class="num">IVA 16%</th><th class="num">Base 0%</th><th class="num">Total</th></tr></thead>
+  <tbody>{% for v in fg.ventas %}<tr {% if v.estado == "cancelada" %}class="tenue"{% endif %}><td><a href="/ventas/{{ v.id }}">{{ v.id }}</a>{% if v.estado == "cancelada" %} <span class="insignia pendiente">cancelada</span>{% endif %}</td><td>{{ v.pagada_en | hora_local }}</td><td class="num">{{ v.base16_centavos | pesos }}</td><td class="num">{{ v.iva16_centavos | pesos }}</td><td class="num">{{ v.total0_centavos | pesos }}</td><td class="num">{{ v.total_centavos | pesos }}</td></tr>
+  {% else %}<tr><td colspan="6" class="tenue">{% if fg.estado == "descartada" %}Las ventas se liberaron al descartar.{% elif fg.situacion == "cancelada" %}Las ventas se liberaron al cancelar: {{ fg.ventas_liberadas }}.{% else %}Sin tickets.{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

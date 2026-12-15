@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titulo %}Venta {{ v.id }} · POS Miscelánea{% endblock %}
+{% block contenido %}
+{% set cambio = v.pagos | sum(attribute="cambio_centavos") %}
+{% set imp = request.app.state.impresora %}
+{% if recien %}
+<div class="tarjeta" style="text-align:center">
+  <div class="tenue">Cambio</div>
+  <div class="total-grande">{{ cambio | pesos }}</div>
+  <a class="boton grande" href="/caja" autofocus>Siguiente cliente</a>
+  {% if imp.configurada and not v.impresiones %}
+    <form method="post" action="/ventas/{{ v.id }}/imprimir" style="display:inline">
+      <button type="submit" class="boton secundario grande">Imprimir ticket</button></form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="tarjeta" style="max-width:520px">
+  <h1 style="margin-top:0">Venta {{ v.id }}
+    {% if v.estado == "cancelada" %}<span class="insignia pendiente">CANCELADA</span>{% endif %}
+  </h1>
+  <p class="tenue">{{ v.pagada_en | hora_local }} · Atendió: {{ v.usuario.nombre }}</p>
+  <table>
+    {% for l in v.lineas %}
+      <tr>
+        <td>{{ l.cantidad_milesimas | cantidad(l.unidad_venta) }} × {{ l.descripcion }}
+          <br><small class="tenue">{{ l.precio_unitario_centavos | pesos }}{{ "/kg" if l.unidad_venta == "kg" }} · IVA {{ l.tasa_iva }}%</small></td>
+        <td class="num">{{ l.importe_centavos | pesos }}</td>
+      </tr>
+    {% endfor %}
+    <tr><th>Total</th><th class="num">{{ v.total_centavos | pesos }}</th></tr>
+  </table>
+  <p class="tenue"><small>
+    Tasa 16%: {{ v.total16_centavos | pesos }} (base {{ v.base16_centavos | pesos }} + IVA {{ v.iva16_centavos | pesos }}) ·
+    Tasa 0%: {{ v.total0_centavos | pesos }}
+  </small></p>
+  <table>
+    {% for p in v.pagos %}
+      <tr>
+        <td>{{ formas[p.forma] }}{% if p.recibido_centavos is not none %} <small class="tenue">(recibido {{ p.recibido_centavos | pesos }})</small>{% endif %}</td>
+        <td class="num">{{ p.monto_centavos | pesos }}</td>
+      </tr>
+    {% endfor %}
+    {% if cambio %}<tr><td>Cambio</td><td class="num">{{ cambio | pesos }}</td></tr>{% endif %}
+  </table>
+  {% if v.cliente %}
+    <p>Fiado a <a href="/fiado/{{ v.cliente.id }}"><strong>{{ v.cliente.nombre }}</strong></a>{% if saldo_cliente is not none %} · ahora debe <strong>{{ saldo_cliente | pesos }}</strong>{% endif %}{% if v.liquidada_en %} · <span class="insignia">pagado el {{ v.liquidada_en | hora_local }}</span>{% endif %}</p>
+  {% endif %}
+
+  {% if v.estado == "cancelada" %}
+    <div class="error" style="margin-top:12px">
+      Cancelada el {{ v.cancelada_en | hora_local }} por {{ v.cancelada_por.nombre }}: {{ v.motivo_cancelacion }}
+    </div>
+  {% endif %}
+  {% if imp.configurada and (v.impresiones or not recien) %}
+    <form method="post" action="/ventas/{{ v.id }}/imprimir" style="margin-top:12px">
+      <button type="submit" class="secundario">{{ "Reimprimir ticket" if v.impresiones else "Imprimir ticket" }}</button>
+      {% if v.impresiones %}<small class="tenue">Impreso {{ v.impresiones }} {{ "vez" if v.impresiones == 1 else "veces" }}; la copia dirá REIMPRESIÓN.</small>{% endif %}
+    </form>
+  {% endif %}
+</div>
+
+{% if request.state.usuario and request.state.usuario.es_dueno %}
+<div class="tarjeta" style="max-width:520px">
+  <strong>Facturación</strong><br>
+  {% if v.factura_global %}
+    En la factura global <a href="/fiscal/global/{{ v.factura_global.id }}">{{ v.factura_global.serie }}-{{ v.factura_global.folio }}</a> ({{ v.factura_global.estado }}).
+  {% elif v.facturada_aparte %}
+    Facturada aparte: {{ v.referencia_factura }}. No entra en la factura global.
+    <form method="post" action="/ventas/{{ v.id }}/facturada-aparte" style="display:inline">
+      <input type="hidden" name="quitar" value="1"><button type="submit" class="enlace">Quitar marca</button></form>
+  {% elif v.estado == "pagada" and v.es_fiado and not v.liquidada_en %}
+    <span class="tenue">Fiado sin liquidar: entra a la factura global cuando termine de pagarse.</span>
+  {% elif v.estado == "pagada" %}
+    <span class="tenue">Pendiente de factura global.</span>
+    <details><summary>El cliente pidió factura (se hizo aparte)</summary>
+      <form method="post" action="/ventas/{{ v.id }}/facturada-aparte" class="fila" style="margin-top:6px">
+        <input name="referencia" required minlength="3" maxlength="120" placeholder="Folio o UUID de la factura">
+        <button type="submit">Marcar</button>
+      </form>
+      <small class="tenue">Así no se incluye dos veces (en la global y en la individual).</small>
+    </details>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if v.estado == "pagada" %}
+<details class="tarjeta" style="max-width:520px">
+  <summary>Cancelar esta venta (requiere PIN del dueño)</summary>
+  <form method="post" action="/ventas/{{ v.id }}/cancelar" class="rejilla" style="margin-top:12px" autocomplete="off">
+    <label>Motivo <input name="motivo" required minlength="3" maxlength="300"></label>
+    <label>PIN del dueño <input name="pin_dueno" type="password" inputmode="numeric" pattern="\d{4,8}" required></label>
+    <div class="acciones"><button type="submit" class="peligro">Cancelar venta</button></div>
+  </form>
+</details>
+{% endif %}
+<p><a href="/ventas">← Ventas del día</a></p>
+{% endblock %}

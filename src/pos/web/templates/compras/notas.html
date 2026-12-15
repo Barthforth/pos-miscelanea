@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Notas de crédito · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras">← Compras</a></p>
+<h1>Notas de crédito de proveedores</h1>
+<p class="tenue">Se registran subiendo su XML en <a href="/compras/xml/subir">Subir XML</a>. Restan IVA acreditable en el mes de su fecha; no mueven el inventario.</p>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Proveedor</th><th>Folio / UUID</th><th>Factura</th><th class="num">Total</th><th class="num">IVA 16%</th><th></th></tr></thead>
+  <tbody>
+  {% for n in notas %}
+    <tr {% if n.estado == "cancelada" %}class="tenue"{% endif %}>
+      <td>{{ n.fecha.strftime("%d/%m/%Y") }}</td>
+      <td>{{ n.proveedor.nombre }}<br><small class="tenue">{{ n.proveedor.rfc }}</small></td>
+      <td>{{ n.serie or "" }}{{ n.folio or "" }}<br><small><code>{{ n.uuid }}</code></small></td>
+      <td>{% if n.compra_id %}<a href="/compras/{{ n.compra_id }}">compra {{ n.compra_id }}</a>{% else %}<span class="tenue">—</span>{% endif %}</td>
+      <td class="num">{{ n.total_centavos | pesos }}</td>
+      <td class="num">{{ n.iva16_centavos | pesos }}</td>
+      <td>{% if n.estado == "cancelada" %}<span class="insignia">cancelada</span> <small>{{ n.motivo_cancelacion }}</small>
+          {% else %}<details><summary>Cancelar</summary>
+            <form method="post" action="/compras/notas/{{ n.id }}/cancelar" class="fila" style="margin-top:6px">
+              <input name="motivo" required minlength="3" placeholder="Motivo"><button type="submit" class="peligro">Cancelar nota</button>
+            </form></details>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="tenue">Aún no hay notas de crédito.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

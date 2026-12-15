@@ -1,0 +1,9 @@
+<table class="cuadro" style="max-width:520px">
+  <tr><td>Tickets</td><td class="num">{{ tickets }}</td></tr>
+  <tr><td>Base 16%</td><td class="num">{{ base16 | pesos }}</td></tr>
+  <tr><td>IVA 16%</td><td class="num">{{ iva16 | pesos }}</td></tr>
+  <tr><td>Base 0%</td><td class="num">{{ base0 | pesos }}</td></tr>
+  <tr><td>Subtotal</td><td class="num">{{ (base16 + base0) | pesos }}</td></tr>
+  <tr><th>Total</th><th class="num">{{ (base16 + base0 + iva16) | pesos }}</th></tr>
+  <tr><td>Forma de pago (la de mayor importe)</td><td class="num">{{ forma }} · {{ formas_sat.get(forma, "") }}</td></tr>
+</table>

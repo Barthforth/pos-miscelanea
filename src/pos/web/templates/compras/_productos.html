@@ -1,0 +1,4 @@
+<datalist id="lista-productos">
+  {% for p in productos %}<option value="#{{ p.id }} {{ p.nombre }}">{{ p.codigo_barras or p.codigo_interno or "" }} · {{ p.unidad_venta }}{% if p.unidades_por_caja %} · caja de {{ p.unidades_por_caja }}{% endif %}</option>
+  {% endfor %}
+</datalist>

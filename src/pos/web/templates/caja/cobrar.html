@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Cobrar · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Cobrar</h1>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+<div class="rejilla-2">
+  <form method="post" class="tarjeta" autocomplete="off" id="form-cobro">
+    <div class="tenue">Total a cobrar</div>
+    <div class="total-grande" id="total" data-centavos="{{ d.total }}">{{ d.total | pesos }}</div>
+
+    <label style="margin-top:16px">Efectivo recibido
+      <input name="efectivo" id="efectivo" value="{{ v.efectivo or '' }}" inputmode="decimal" placeholder="0.00" autofocus style="font-size:1.4rem">
+    </label>
+    <div class="fila" style="margin:8px 0">
+      <button type="button" class="boton secundario" data-efectivo="exacto">Exacto</button>
+      {% for b in [20, 50, 100, 200, 500, 1000] %}
+        <button type="button" class="boton secundario" data-efectivo="{{ b }}">${{ b }}</button>
+      {% endfor %}
+    </div>
+    <label>Tarjeta
+      <input name="tarjeta" id="tarjeta" value="{{ v.tarjeta or '' }}" inputmode="decimal" placeholder="0.00">
+    </label>
+    <div class="fila" style="margin:8px 0">
+      <button type="button" class="boton secundario" id="todo-tarjeta">Todo con tarjeta</button>
+    </div>
+    <label>Transferencia
+      <input name="transferencia" value="{{ v.transferencia or '' }}" inputmode="decimal" placeholder="0.00">
+    </label>
+
+    <div class="tarjeta" style="margin-top:12px">
+      <span class="tenue">Cambio:</span> <strong id="cambio" style="font-size:1.4rem">$0.00</strong>
+    </div>
+
+    <div class="fila" style="margin-top:12px">
+      <button type="submit" class="grande">Confirmar cobro</button>
+      <a class="boton secundario" href="/caja">Volver</a>
+    </div>
+  </form>
+
+  {% if clientes %}
+  <form method="post" class="tarjeta" autocomplete="off" id="form-fiado">
+    <strong>Fiar el ticket completo</strong>
+    <input type="hidden" name="fiar" value="1">
+    <div class="fila" style="margin-top:8px">
+      <select name="cliente_id" required style="flex:1;min-width:200px" aria-label="Cliente al que se le fía">
+        <option value="">— Elige al cliente —</option>
+        {% for c in clientes %}
+          <option value="{{ c.cliente.id }}" {{ "selected" if v.cliente_id == c.cliente.id|string }} {{ "disabled" if c.disponible < d.total }}>{{ c.cliente.nombre }} · debe {{ c.saldo | pesos }} · le quedan {{ c.disponible | pesos }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="boton secundario">Fiar {{ d.total | pesos }}</button>
+    </div>
+    <p class="tenue" style="margin-bottom:0"><small>Los clientes que no alcanzan su límite aparecen deshabilitados. Si deja algo a cuenta, regístralo después como abono en «Fiado».</small></p>
+  </form>
+  {% endif %}
+
+  <aside class="tarjeta">
+    <strong>Ticket</strong>
+    <table style="margin-top:8px">
+      {% for l in venta.lineas %}
+        <tr><td>{{ l.cantidad_milesimas | cantidad(l.unidad_venta) }} × {{ l.descripcion }}</td><td class="num">{{ l.importe_centavos | pesos }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="tenue"><small>
+      Tasa 16%: {{ d.total16 | pesos }} (base {{ d.base16 | pesos }} + IVA {{ d.iva16 | pesos }})<br>
+      Tasa 0%: {{ d.total0 | pesos }}
+    </small></p>
+  </aside>
+</div>
+
+<script>
+// Solo ayuda visual: el servidor vuelve a calcular y valida todo.
+(function () {
+  const total = parseInt(document.getElementById('total').dataset.centavos, 10);
+  const ef = document.getElementById('efectivo'), tj = document.getElementById('tarjeta');
+  const tr = document.querySelector('input[name=transferencia]'), cambio = document.getElementById('cambio');
+  const centavos = (s) => { const m = (s || '').trim().replace(/[$,\s]/g, ''); if (!/^\d+(\.\d{0,2})?$/.test(m)) return 0;
+    const [e, d = ''] = m.split('.'); return parseInt(e, 10) * 100 + parseInt((d + '00').slice(0, 2), 10); };
+  const pesos = (c) => '$' + (c / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const recalcular = () => {
+    const falta = total - centavos(tj.value) - centavos(tr.value);
+    const c = centavos(ef.value) - Math.max(falta, 0);
+    cambio.textContent = (falta > 0 && c >= 0) ? pesos(c) : (falta > 0 ? 'Falta ' + pesos(-c) : '$0.00');
+  };
+  [ef, tj, tr].forEach((i) => i.addEventListener('input', recalcular));
+  document.querySelectorAll('[data-efectivo]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.efectivo;
+    ef.value = v === 'exacto' ? (total / 100).toFixed(2) : v; tj.value = ''; recalcular();
+  }));
+  document.getElementById('todo-tarjeta').addEventListener('click', () => {
+    tj.value = (total / 100).toFixed(2); ef.value = ''; recalcular();
+  });
+  recalcular();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Bitácora · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Bitácora</h1>
+<p class="tenue" style="margin-top:-8px">Quién hizo qué y cuándo: entradas, cobros, cancelaciones, cortes, abonos, cambios de catálogo y de usuarios, preguntas al asistente y respaldos. No se puede modificar ni borrar.</p>
+
+<form method="get" action="/bitacora" class="tarjeta fila" style="gap:12px;align-items:end">
+  <label>Desde <input type="date" name="desde" value="{{ filtro.desde }}"></label>
+  <label>Hasta <input type="date" name="hasta" value="{{ filtro.hasta }}"></label>
+  <label>Usuario
+    <select name="usuario">
+      <option value="">Todos</option>
+      {% for u in usuarios %}<option value="{{ u.id }}" {{ "selected" if filtro.usuario == u.id|string }}>{{ u.nombre }}</option>{% endfor %}
+    </select>
+  </label>
+  <label style="flex:1">Buscar <input name="q" value="{{ filtro.q }}" placeholder="cancelación, abono, PIN…" style="min-width:160px"></label>
+  <label class="fila"><input type="checkbox" name="rechazos" value="1" {{ "checked" if filtro.rechazos == "1" }}> Solo rechazos y errores</label>
+  <button type="submit" class="boton secundario">Filtrar</button>
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>Resultado</th><th>Desde</th></tr></thead>
+  <tbody>
+  {% for b in renglones %}
+    <tr>
+      <td style="white-space:nowrap">{{ b.creado_en | hora_local("%d/%m/%Y %H:%M:%S") }}</td>
+      <td>{{ b.usuario.nombre if b.usuario else "—" }}</td>
+      <td>{{ b.descripcion }}{% if b.ruta %}<br><small class="tenue">{{ b.ruta }}</small>{% endif %}</td>
+      <td>{{ b.detalle or "" }}</td>
+      <td>{% if b.resultado == "ok" %}<span class="tenue">ok</span>{% else %}<span class="insignia pendiente">{{ b.resultado }}</span>{% endif %}</td>
+      <td><small>{% if b.ip in ("127.0.0.1", "::1") %}caja{% elif b.ip %}{{ b.ip }}{% else %}sistema{% endif %}</small></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="tenue">Sin registros con ese filtro.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if renglones | length >= 300 %}<p class="tenue"><small>Se muestran los 300 más recientes; usa las fechas para ver más atrás.</small></p>{% endif %}
+{% endblock %}

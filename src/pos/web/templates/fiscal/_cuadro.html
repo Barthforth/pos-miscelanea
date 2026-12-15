@@ -1,0 +1,44 @@
+{# Cuadro del cálculo; lo usan la pantalla y la versión para imprimir. #}
+<h2>IVA</h2>
+<table class="cuadro">
+  <tr><td>Ventas a tasa 16% sin IVA (V16)</td><td class="num">{{ e.v16 | pesos }}</td></tr>
+  <tr><td>Ventas a tasa 0% (V0)</td><td class="num">{{ e.v0 | pesos }}</td></tr>
+  <tr><td>IVA cobrado <small class="tenue">(suma del IVA de cada ticket; {{ e.tickets }} ticket{{ "s" if e.tickets != 1 }})</small></td><td class="num">{{ r.iva_cobrado | pesos }}</td></tr>
+  <tr class="tenue"><td>&nbsp;&nbsp;Comprobación: 16% × V16</td><td class="num">{{ r.iva_cobrado_teorico | pesos }}{% if r.iva_cobrado_teorico != r.iva_cobrado %} <small>(dif. {{ (r.iva_cobrado - r.iva_cobrado_teorico) | pesos }} por redondeo)</small>{% endif %}</td></tr>
+  <tr><td>Compras acreditables pagadas en el mes sin IVA (C16)</td><td class="num">{{ e.c16 | pesos }}</td></tr>
+  <tr><td>IVA de esas compras</td><td class="num">{{ e.iva_compras | pesos }}</td></tr>
+  {% if e.notas_iva16 %}<tr><td>− IVA de notas de crédito del mes</td><td class="num">−{{ e.notas_iva16 | pesos }}</td></tr>{% endif %}
+  <tr><td><strong>IVA acreditable</strong></td><td class="num"><strong>{{ r.iva_acreditable | pesos }}</strong></td></tr>
+  {% if e.iva_retenido %}<tr><td>− IVA retenido</td><td class="num">−{{ e.iva_retenido | pesos }}</td></tr>{% endif %}
+  {% if e.saldo_favor_aplicado %}<tr><td>− Saldo a favor aplicado</td><td class="num">−{{ e.saldo_favor_aplicado | pesos }}</td></tr>{% endif %}
+  {% if r.iva_resultado >= 0 %}
+  <tr class="total"><td>IVA a pagar</td><td class="num">{{ r.iva_a_pagar | pesos }}</td></tr>
+  {% else %}
+  <tr class="total"><td>IVA saldo a favor</td><td class="num">{{ r.iva_saldo_a_favor | pesos }}</td></tr>
+  {% endif %}
+</table>
+
+<h2>ISR RESICO</h2>
+<table class="cuadro">
+  <tr><td>Ingresos del mes sin IVA (V16 + V0)</td><td class="num">{{ r.ingresos | pesos }}</td></tr>
+  <tr><td>Tasa de la tabla {% if e.tabla %}{{ e.tabla.anio }}{% if not e.tabla.confirmada %} <span class="insignia pendiente">sin confirmar</span>{% endif %}{% endif %}</td>
+      <td class="num">{% if r.tasa_isr is not none %}{{ "%.2f" | format(r.tasa_isr * 100) }}%{% else %}—{% endif %}</td></tr>
+  <tr class="total"><td>ISR del mes</td><td class="num">{{ r.isr | pesos if r.isr is not none else "—" }}</td></tr>
+  <tr class="tenue"><td>Ingresos acumulados del año</td><td class="num">{{ r.ingresos_acumulados | pesos }} <small>de {{ e.limite_anual | pesos }}</small></td></tr>
+</table>
+<p class="tenue">Fecha límite usual de pago: {{ r.fecha_limite.strftime("%d/%m/%Y") }}.</p>
+
+<h2>Comparativo informativo ({{ "%g" | format(e.tasa_simplificada * 100) }}%)</h2>
+<table class="cuadro">
+  <tr><td>Escenario A: {{ "%g" | format(e.tasa_simplificada * 100) }}% × V16</td><td class="num">{{ r.opcion_a | pesos }}</td></tr>
+  <tr><td>Escenario B: {{ "%g" | format(e.tasa_simplificada * 100) }}% × (V16 + V0)</td><td class="num">{{ r.opcion_b | pesos }}</td></tr>
+  <tr class="tenue"><td>Cálculo normal: IVA a pagar + ISR</td><td class="num">{{ (r.iva_a_pagar + (r.isr or 0)) | pesos }}</td></tr>
+</table>
+<p class="tenue">Solo para comparar. No es una opción que el sistema aplique; si interesa, se consulta con el contador.</p>
+
+<h2>Cuadre de tarjeta</h2>
+<table class="cuadro">
+  <tr><td>Ventas cobradas con tarjeta</td><td class="num">{{ e.ventas_tarjeta | pesos }}</td></tr>
+  <tr><td>Depósitos de la terminal + comisiones</td><td class="num">{{ e.depositos_terminal | pesos }}</td></tr>
+  <tr class="total"><td>Diferencia</td><td class="num">{% if r.diferencia_tarjeta == 0 %}cuadra{% else %}{{ r.diferencia_tarjeta | pesos }}{% endif %}</td></tr>
+</table>

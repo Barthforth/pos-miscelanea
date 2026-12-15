@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block titulo %}Asistente · POS Miscelánea{% endblock %}
+
+{% macro etiqueta(k) %}{{ k | replace("_", " ") | capitalize }}{% endmacro %}
+
+{% macro valor(v) %}
+  {%- if v is mapping -%}
+    <table>
+      {% for k, x in v.items() %}<tr><th>{{ etiqueta(k) }}</th><td>{{ valor(x) }}</td></tr>{% endfor %}
+    </table>
+  {%- elif v is iterable and v is not string -%}
+    {% if v and v[0] is mapping %}
+      <div class="tabla-scroll"><table>
+        <thead><tr>{% for k in v[0].keys() %}<th>{{ etiqueta(k) }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for fila in v %}<tr>{% for x in fila.values() %}<td>{{ valor(x) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+    {% elif v %}
+      <ul style="margin:0;padding-left:18px">{% for x in v %}<li>{{ valor(x) }}</li>{% endfor %}</ul>
+    {% else %}<span class="tenue">—</span>{% endif %}
+  {%- elif v is sameas true -%}Sí
+  {%- elif v is sameas false -%}No
+  {%- elif v is none -%}<span class="tenue">—</span>
+  {%- else -%}{{ v }}
+  {%- endif -%}
+{% endmacro %}
+
+{% block contenido %}
+<h1>Asistente</h1>
+<p class="tenue" style="margin-top:-8px">Responde con datos del sistema. No cobra, no cambia nada y no calcula impuestos: las cifras salen de los reportes. Si propone productos para el ticket, tú decides si se agregan.</p>
+
+{% if not estado[0] %}
+  <div class="alerta" role="status">{{ estado[1] }} El resto del sistema funciona normal.</div>
+{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/asistente" class="tarjeta" id="form-pregunta">
+  <label>Pregunta
+    <input name="pregunta" value="{{ pregunta }}" maxlength="{{ max_pregunta }}" required autofocus autocomplete="off" placeholder="Por ejemplo: ¿cuánto vendí hoy?">
+  </label>
+  <div class="fila" style="margin-top:10px">
+    <button type="submit" id="btn-preguntar">Preguntar</button>
+    <span class="tenue" id="pensando" hidden>Pensando… (puede tardar, el modelo corre en esta laptop)</span>
+  </div>
+  <div class="fila" style="margin-top:10px">
+    {% for e in ejemplos %}
+      <button type="submit" name="ejemplo" value="{{ e }}" formnovalidate class="boton secundario" style="font-size:.85rem;padding:4px 10px">{{ e }}</button>
+    {% endfor %}
+  </div>
+</form>
+
+{% if respuesta %}
+  <div class="tarjeta">
+    <div class="tenue" style="font-size:.85rem">Respuesta del asistente</div>
+    <p style="white-space:pre-line;margin:6px 0 0">{{ respuesta.texto }}</p>
+    {% if respuesta.no_respaldados %}
+      <div class="alerta" style="margin:10px 0 0">Ojo: {{ respuesta.no_respaldados | join(", ") }} no sale de los datos del sistema. Revisa las cifras de abajo.</div>
+    {% endif %}
+  </div>
+
+  {% set p = respuesta.propuesta %}
+  {% if p %}
+    <form method="post" action="/asistente/agregar" class="tarjeta">
+      <h2 style="font-size:1.05rem;margin:0 0 8px">Propuesta para tu ticket</h2>
+      <table>
+        <thead><tr><th>Agregar</th><th>Pedido</th><th>Producto</th><th>Cantidad</th><th>Precio</th><th></th></tr></thead>
+        <tbody>
+        {% for r in p.renglones %}
+          <tr>
+            <td>{% if r.producto_id or r.candidatos %}<input type="checkbox" name="incluir" value="{{ loop.index0 }}" {{ "checked" if r.producto_id and not r.problema }} aria-label="Agregar {{ r.pedido }}">{% endif %}</td>
+            <td>{{ r.pedido }}</td>
+            <td>
+              {% if r.producto_id %}
+                <input type="hidden" name="producto_id" value="{{ r.producto_id }}">{{ r.producto }}
+              {% elif r.candidatos %}
+                <select name="producto_id">
+                  {% for c in r.candidatos %}<option value="{{ c.producto_id }}">{{ c.producto }}</option>{% endfor %}
+                </select>
+              {% else %}
+                <input type="hidden" name="producto_id" value=""><span class="tenue">—</span>
+              {% endif %}
+            </td>
+            <td><input name="cantidad" value="{{ r.cantidad or '' }}" class="chico" aria-label="Cantidad de {{ r.pedido }}"></td>
+            <td>{{ r.precio or "" }}</td>
+            <td>{% if r.problema %}<small class="insignia pendiente">{{ r.problema }}</small>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="fila" style="margin-top:10px">
+        <button type="submit">Agregar lo marcado al ticket</button>
+        <span class="tenue">Nada se agrega hasta que confirmas. Después revisas el ticket en la caja.</span>
+      </div>
+    </form>
+  {% endif %}
+
+  {% for c in respuesta.consultas if c.herramienta != "proponer_ticket" %}
+    <details class="tarjeta" {{ "open" if loop.first }}>
+      <summary><strong>{{ c.titulo }}</strong> <span class="tenue">· datos del sistema{% if c.argumentos %} ({% for k, v in c.argumentos.items() %}{{ v }}{{ ", " if not loop.last }}{% endfor %}){% endif %}</span></summary>
+      <div style="margin-top:8px">
+        {% if c.resultado.error %}<div class="error">{{ c.resultado.error }}</div>{% else %}{{ valor(c.resultado) }}{% endif %}
+      </div>
+    </details>
+  {% endfor %}
+{% endif %}
+
+<script>
+  document.getElementById("form-pregunta").addEventListener("submit", () => {
+    document.getElementById("pensando").hidden = false;
+  });
+</script>
+{% endblock %}

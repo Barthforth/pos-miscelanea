@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block titulo %}Caja · POS Miscelánea{% endblock %}
+{% block contenido %}
+{% if not turno %}
+<div class="alerta">No hay turno abierto. <a href="/turno">Abre el turno</a> con el fondo de la caja. Si cobras sin abrirlo, el sistema abre uno con fondo $0.</div>
+{% endif %}
+<div class="rejilla-2">
+  <section>
+    <form method="post" action="/caja/agregar" class="tarjeta fila" autocomplete="off" id="form-escaneo">
+      <input name="entrada" id="escanear" placeholder="Escanea o escribe código / nombre (3*código para varias)"
+             style="flex:1;min-width:220px;font-size:1.2rem" autofocus>
+      <input name="cantidad" id="cantidad" class="chico" placeholder="Cant./kg" title="Piezas, o peso en kg (0.750) o gramos (750g)">
+      {% if bascula %}<button type="button" id="btn-pesar" class="boton secundario" title="Leer el peso de la báscula">Pesar (F4)</button>{% endif %}
+      <button type="submit">Agregar</button>
+    </form>
+    {% if bascula %}<p id="estado-bascula" class="tenue" role="status" style="margin:-8px 0 12px" hidden></p>{% endif %}
+
+    {% if candidatos %}
+    <div class="tarjeta" id="candidatos">
+      <strong>Elige el producto:</strong>
+      <div class="botones-rapidos" style="margin-top:8px">
+        {% for p in candidatos %}
+          <form method="post" action="/caja/producto/{{ p.id }}">
+            <input type="hidden" name="cantidad" value="{{ cantidad_candidatos }}">
+            <button type="submit">{{ p.nombre }}<br><small>{{ p.precio_centavos | pesos }}{{ "/kg" if p.unidad_venta == "kg" }}</small></button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="tabla-scroll">
+    <table>
+      <thead><tr><th>Producto</th><th>Cantidad</th><th class="num">Precio</th><th class="num">Importe</th><th></th></tr></thead>
+      <tbody>
+      {% for l in venta.lineas %}
+        <tr>
+          <td>{{ l.descripcion }}{% if l.tasa_iva == "16" %} <small class="tenue">IVA 16</small>{% endif %}</td>
+          <td>
+            <form method="post" action="/caja/linea/{{ l.id }}/cantidad" class="fila">
+              <input name="cantidad" class="chico" value="{{ (l.cantidad_milesimas // 1000) if l.unidad_venta == 'pieza' else '%.3f' % (l.cantidad_milesimas / 1000) }}"
+                     aria-label="Cantidad de {{ l.descripcion }}">
+              <span class="tenue">{{ "pz" if l.unidad_venta == "pieza" else "kg" }}</span>
+            </form>
+          </td>
+          <td class="num">{{ l.precio_unitario_centavos | pesos }}{{ "/kg" if l.unidad_venta == "kg" }}</td>
+          <td class="num">{{ l.importe_centavos | pesos }}</td>
+          <td>
+            <form method="post" action="/caja/linea/{{ l.id }}/quitar">
+              <button type="submit" class="enlace" title="Quitar">✕</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="tenue">Ticket vacío. Escanea un producto o usa los botones rápidos.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    {% if botones %}
+    <h2 style="font-size:1rem;margin-top:16px">Botones rápidos</h2>
+    <div class="botones-rapidos">
+      {% for p in botones %}
+        <form method="post" action="/caja/producto/{{ p.id }}" class="boton-rapido" data-kg="{{ 1 if p.unidad_venta == 'kg' else 0 }}">
+          <input type="hidden" name="cantidad" value="">
+          <button type="submit">{{ p.nombre }}<br><small>{{ p.precio_centavos | pesos }}{{ "/kg" if p.unidad_venta == "kg" }}</small></button>
+        </form>
+      {% endfor %}
+    </div>
+    <p class="tenue"><small>Para granel: {% if bascula %}pon el producto en la báscula y pulsa «Pesar» (F4), o escribe el peso en «Cant./kg»; {% else %}escribe primero el peso en «Cant./kg» y {% endif %}luego toca el botón.</small></p>
+    {% endif %}
+  </section>
+
+  <aside>
+    <div class="tarjeta">
+      <div class="tenue">Total</div>
+      <div class="total-grande">{{ d.total | pesos }}</div>
+      {% if d.total16 %}<div class="tenue"><small>Incluye IVA 16%: {{ d.iva16 | pesos }}</small></div>{% endif %}
+      <div class="fila" style="margin-top:12px">
+        <a class="boton grande" href="/caja/cobrar" {{ 'aria-disabled=true' if not venta.lineas }}>Cobrar (F2)</a>
+      </div>
+    </div>
+
+    {% if venta.lineas %}
+    <form method="post" action="/caja/espera" class="tarjeta fila">
+      <input name="etiqueta" placeholder="Nombre para identificarlo" maxlength="60" style="flex:1">
+      <button type="submit" class="boton secundario">Poner en espera</button>
+    </form>
+    <form method="post" action="/caja/vaciar" onsubmit="return confirm('¿Vaciar el ticket?')">
+      <button type="submit" class="peligro">Vaciar ticket</button>
+    </form>
+    {% endif %}
+
+    {% if espera %}
+    <div class="tarjeta" style="margin-top:16px">
+      <strong>En espera</strong>
+      {% for v in espera %}
+        <form method="post" action="/caja/recuperar/{{ v.id }}" class="fila" style="margin-top:6px">
+          <span style="flex:1">{{ v.etiqueta }} <small class="tenue">({{ v.lineas | length }} renglones)</small></span>
+          <button type="submit" class="boton secundario">Retomar</button>
+        </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+<script>
+// Mantener el cursor en el campo de escaneo: el lector de código de barras "teclea" ahí.
+(function () {
+  const escanear = document.getElementById('escanear');
+  const cantidad = document.getElementById('cantidad');
+  const editable = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+  document.addEventListener('click', () => {
+    setTimeout(() => { if (!editable(document.activeElement)) escanear.focus(); }, 0);
+  });
+  // Si F2 llega mientras se envía un producto (lector rápido + F2), no se cancela el envío:
+  // se recuerda y se abre «Cobrar» en cuanto la caja se recarga con el producto ya agregado.
+  let enviando = false;
+  document.addEventListener('submit', () => { enviando = true; }, true);
+  if (sessionStorage.getItem('pos_ir_a_cobrar')) {
+    sessionStorage.removeItem('pos_ir_a_cobrar');
+    // Si el producto no entró (aviso de error o hay que elegir entre varios), se queda aquí.
+    const hayProblema = document.querySelector('main .error, main .alerta, #candidatos');
+    if (!hayProblema) window.location = '/caja/cobrar';
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      if (enviando) sessionStorage.setItem('pos_ir_a_cobrar', '1');
+      else window.location = '/caja/cobrar';
+    }
+    if (e.key === 'Escape') { escanear.value = ''; cantidad.value = ''; escanear.focus(); }
+    if (e.key === 'F4' && btnPesar) { e.preventDefault(); pesar(); }
+  });
+  // Báscula: el peso solo llena «Cant./kg»; el producto se agrega cuando el cajero lo confirma.
+  const btnPesar = document.getElementById('btn-pesar');
+  const estadoBascula = document.getElementById('estado-bascula');
+  async function pesar() {
+    if (!btnPesar || btnPesar.disabled) return;
+    btnPesar.disabled = true;
+    estadoBascula.hidden = false;
+    estadoBascula.className = 'tenue';
+    estadoBascula.textContent = 'Leyendo la báscula…';
+    try {
+      const r = await fetch('/caja/bascula', { headers: { Accept: 'application/json' } });
+      const d = await r.json();
+      if (d.ok) cantidad.value = d.kg;
+      estadoBascula.className = d.ok ? 'tenue' : 'error';
+      estadoBascula.textContent = d.mensaje;
+    } catch (err) {
+      estadoBascula.className = 'error';
+      estadoBascula.textContent = 'No se pudo leer la báscula. Escribe el peso a mano.';
+    } finally {
+      btnPesar.disabled = false;
+      escanear.focus();
+    }
+  }
+  if (btnPesar) btnPesar.addEventListener('click', pesar);
+  // Los botones rápidos usan lo escrito en «Cant./kg».
+  document.querySelectorAll('form.boton-rapido').forEach((f) => {
+    f.addEventListener('submit', () => { f.querySelector('input[name=cantidad]').value = cantidad.value; });
+  });
+})();
+</script>
+{% endblock %}

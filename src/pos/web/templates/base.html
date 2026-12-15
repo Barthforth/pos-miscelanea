@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}POS Miscelánea{% endblock %}</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fondo: #f7f7f5; --superficie: #ffffff; --texto: #1d1d1b; --tenue: #6b6b66;
+      --borde: #d9d9d4; --acento: #1f6f50; --acento-texto: #ffffff;
+      --alerta-fondo: #fff4d6; --alerta-texto: #6b4e00; --error-fondo: #fde8e6; --error-texto: #8a1c12;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fondo: #181817; --superficie: #222220; --texto: #ececea; --tenue: #a3a39d;
+        --borde: #3a3a37; --acento: #5cc39a; --acento-texto: #0d2a1f;
+        --alerta-fondo: #3a3014; --alerta-texto: #f2d58a; --error-fondo: #3d1b17; --error-texto: #f4b4ab;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+    nav { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--borde); background: var(--superficie); }
+    nav a { color: var(--texto); text-decoration: none; font-weight: 600; }
+    nav a:hover { color: var(--acento); }
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 1.4rem; margin: 8px 0 16px; }
+    a { color: var(--acento); }
+    .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+    .alerta { background: var(--alerta-fondo); color: var(--alerta-texto); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+    .error { background: var(--error-fondo); color: var(--error-texto); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+    .ok { border-left: 4px solid var(--acento); padding: 8px 12px; margin-bottom: 12px; background: var(--superficie); }
+    table { width: 100%; border-collapse: collapse; background: var(--superficie); }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+    th { font-size: .85rem; color: var(--tenue); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .tabla-scroll { overflow-x: auto; }
+    .insignia { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--borde); }
+    .insignia.pendiente { background: var(--alerta-fondo); color: var(--alerta-texto); border-color: transparent; }
+    form.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 16px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+    label small { color: var(--tenue); }
+    input, select, textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--borde); border-radius: 6px; background: var(--fondo); color: var(--texto); }
+    input, select, textarea { max-width: 100%; }
+    label.casilla { flex-direction: row; align-items: center; gap: 8px; }
+    button, .boton { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--acento); background: var(--acento); color: var(--acento-texto); cursor: pointer; text-decoration: none; display: inline-block; }
+    .boton.secundario { background: transparent; color: var(--acento); }
+    .acciones { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; grid-column: 1 / -1; }
+    code { color: var(--acento); }
+    .tenue { color: var(--tenue); }
+    .nav-fin { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+    button.enlace { background: none; border: none; color: var(--acento); padding: 0; font-weight: 600; cursor: pointer; }
+    button.peligro, .boton.peligro { background: transparent; color: var(--error-texto); border-color: var(--error-texto); }
+    button.grande { font-size: 1.2rem; padding: 12px 20px; }
+    .total-grande { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .rejilla-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+    @media (max-width: 800px) { .rejilla-2 { grid-template-columns: 1fr; } }
+    .botones-rapidos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+    .botones-rapidos button { width: 100%; min-height: 56px; background: var(--superficie); color: var(--texto); border-color: var(--borde); }
+    .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input.chico { width: 90px; }
+{% include "_menu_estilo.css" %}
+    nav.barra { align-items: center; flex-wrap: nowrap; padding: 8px 16px; }
+    .barra .fijas { display: flex; gap: 4px; }
+    .barra .fijas a { padding: 10px; border-radius: 8px; }
+    .barra .fijas a[aria-current] { box-shadow: inset 0 -3px 0 var(--acento); border-radius: 0; }
+    .barra .aqui { display: none; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .barra .quien { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .menu-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 16px; max-width: 1100px; margin: 0 auto; padding: 12px 16px; }
+    .menu-grupos h2 { margin: 4px 12px; font-size: .8rem; color: var(--tenue); }
+    .menu-pie { border-top: 1px solid var(--borde); max-width: 1100px; margin: 0 auto; padding: 4px 16px 12px; }
+    @media (max-width: 900px) { .barra .fijas { display: none; } .barra .aqui { display: block; } .barra .quien { max-width: 40vw; } }
+    @media (max-width: 600px) { .barra .quien { display: none; } }
+    @media (max-width: 480px) { .menu-grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  {% set yo = request.state.usuario %}
+  <nav class="barra" aria-label="Principal">
+    {% if yo %}
+      {% set menu = menu_de(request) %}
+      <details class="menu">
+        <summary>{% include "_menu_icono.html" %}Menú</summary>
+        <div class="menu-panel">
+          <div class="menu-grupos">
+            {% for titulo, opciones in menu.grupos %}
+              <section>
+                <h2>{{ titulo }}</h2>
+                {% for o in opciones %}<a href="{{ o.ruta }}"{% if o.ruta == menu.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+              </section>
+            {% endfor %}
+          </div>
+          <div class="menu-pie"><a href="/incidencias/nueva?pantalla={{ request.url.path | urlencode }}">Reportar problema</a></div>
+        </div>
+      </details>
+      <div class="fijas">
+        {% for o in menu.barra %}<a href="{{ o.ruta }}"{% if o.ruta == menu.activa %} aria-current="page"{% endif %}>{{ o.nombre }}</a>{% endfor %}
+      </div>
+      {% for titulo, opciones in menu.grupos %}{% for o in opciones if o.ruta == menu.activa %}<span class="aqui">{{ o.nombre }}</span>{% endfor %}{% endfor %}
+      <span class="nav-fin">
+        <span class="tenue quien">{{ yo.nombre }} · {{ "Dueño" if yo.es_dueno else "Cajero" }}</span>
+        <form method="post" action="/salir" style="display:inline"><button class="enlace" type="submit" style="min-height:44px">Salir</button></form>
+      </span>
+    {% else %}
+      <span>POS Miscelánea</span>
+    {% endif %}
+  </nav>
+  <main>
+    {% for a in avisos(request) %}
+      <div class="{{ 'error' if a.tipo == 'error' else ('alerta' if a.tipo == 'alerta' else 'ok') }}" role="status">{{ a.texto }}</div>
+    {% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+  {% if yo %}<script>
+{% include "_menu.js" %}
+  </script>{% endif %}
+</body>
+</html>

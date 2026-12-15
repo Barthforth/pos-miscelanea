@@ -1,0 +1,15 @@
+    /* Menú ☰ (lo usan la caja y el celular). Es un <details>: abre y cierra sin JavaScript. */
+    .barra { position: relative; z-index: 20; }
+    .menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--borde); border-radius: 8px; font-weight: 600; user-select: none; -webkit-tap-highlight-color: transparent; }
+    .menu > summary::-webkit-details-marker { display: none; }
+    .menu > summary svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+    .menu .i-cerrar, .menu[open] .i-abrir { display: none; }
+    .menu[open] .i-cerrar { display: block; }
+    .menu[open]::before { content: ""; position: fixed; inset: 0; background: rgb(0 0 0 / .4); z-index: -1; }
+    .menu-panel { position: absolute; top: 100%; left: 0; right: 0; background: var(--superficie); border-bottom: 1px solid var(--borde); box-shadow: 0 12px 24px rgb(0 0 0 / .18); max-height: calc(100vh - 64px); max-height: calc(100dvh - 64px); overflow-y: auto; overscroll-behavior: contain; }
+    .menu-panel a { display: flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; color: var(--texto); text-decoration: none; font-weight: 600; }
+    .menu-panel a:hover { background: var(--fondo); color: var(--acento); }
+    .menu-panel a[aria-current], .barra a[aria-current] { color: var(--acento); }
+    .menu-panel a[aria-current] { background: var(--fondo); box-shadow: inset 3px 0 0 var(--acento); }
+    .menu > summary:focus-visible, .barra a:focus-visible, .barra button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+    @media print { .barra { display: none; } }

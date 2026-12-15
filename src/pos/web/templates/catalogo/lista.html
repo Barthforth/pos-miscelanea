@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Catálogo · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Catálogo de productos</h1>
+
+{% set es_dueno = request.state.usuario and request.state.usuario.es_dueno %}
+{% if pendientes %}
+<div class="alerta">
+  {{ pendientes }} producto{{ "s" if pendientes != 1 }} con tasa de IVA <strong>sin confirmar por el contador</strong>.
+  <a href="/catalogo?sin_confirmar=true">Ver cuáles</a>
+</div>
+{% endif %}
+
+<form method="get" action="/catalogo" class="tarjeta" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código" autofocus style="flex:1;min-width:200px">
+  <label class="casilla"><input type="checkbox" name="sin_confirmar" value="true" {{ "checked" if sin_confirmar }}> Solo sin confirmar</label>
+  <label class="casilla"><input type="checkbox" name="inactivos" value="true" {{ "checked" if inactivos }}> Incluir inactivos</label>
+  <button type="submit">Buscar</button>
+  {% if es_dueno %}<a class="boton secundario" href="/catalogo/nuevo">+ Nuevo producto</a>{% endif %}
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead>
+    <tr>
+      <th>Nombre</th><th>Código</th><th>Categoría</th><th>Unidad</th>
+      <th class="num">Precio (con IVA)</th><th class="num">Costo (sin IVA)</th><th>IVA</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for p in productos %}
+    <tr>
+      <td>{{ p.nombre }}{% if not p.activo %} <span class="insignia">inactivo</span>{% endif %}</td>
+      <td>{{ p.codigo_barras or "" }}{% if p.codigo_interno %}<br><small>int: {{ p.codigo_interno }}</small>{% endif %}</td>
+      <td>{{ p.categoria.nombre if p.categoria else "" }}</td>
+      <td>{{ p.unidad_venta }}</td>
+      <td class="num">{{ p.precio_centavos | pesos }}{% if p.unidad_venta == "kg" %}/kg{% endif %}</td>
+      <td class="num">{{ p.costo_centavos | pesos }}</td>
+      <td>
+        {{ p.tasa_iva }}%
+        {% if not p.tasa_confirmada %}<span class="insignia pendiente" title="Falta que el contador confirme la tasa">sin confirmar</span>{% endif %}
+      </td>
+      <td>{% if es_dueno %}<a href="/catalogo/{{ p.id }}/editar">Editar</a>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No hay productos{% if q %} que coincidan con «{{ q }}»{% endif %}. <a href="/catalogo/nuevo">Agregar uno</a> o <a href="/catalogo/importar">importar un CSV</a>.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

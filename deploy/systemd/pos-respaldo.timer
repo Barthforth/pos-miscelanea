@@ -1,0 +1,12 @@
+# Todos los días a las 23:30. Persistent: si la laptop estaba apagada, respalda al encender.
+
+[Unit]
+Description=Respaldo diario del POS Miscelanea
+
+[Timer]
+OnCalendar=*-*-* 23:30:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

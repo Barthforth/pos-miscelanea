@@ -1,0 +1,36 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Ticket #{{ v.id }} · Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/m/ventas?dia={{ v.pagada_en | hora_local('%Y-%m-%d') }}">‹ Ventas del día</a></p>
+<div class="entre"><h1 style="margin:0">Ticket #{{ v.id }}</h1>{% if v.estado == "cancelada" %}<span class="insignia">cancelado</span>{% endif %}</div>
+<p class="tenue">{{ v.pagada_en | hora_local }} · atendió {{ v.usuario.nombre }}</p>
+
+{% if v.estado == "cancelada" %}
+  <div class="alerta">Cancelado el {{ v.cancelada_en | hora_local }} por {{ v.cancelada_por.nombre }}{% if v.motivo_cancelacion %}: {{ v.motivo_cancelacion }}{% endif %}</div>
+{% endif %}
+
+<ul class="lista">
+  {% for lin in v.lineas %}
+    <li>
+      <span>{{ lin.descripcion }}<br><small class="tenue">{{ lin.cantidad_milesimas | cantidad(lin.unidad_venta) }} × {{ lin.precio_unitario_centavos | pesos }} · IVA {{ lin.tasa_iva }}%</small></span>
+      <span class="num">{{ lin.importe_centavos | pesos }}</span>
+    </li>
+  {% endfor %}
+</ul>
+
+<div class="tarjeta" style="margin-top:12px">
+  <div class="entre"><strong>Total</strong><strong class="num">{{ v.total_centavos | pesos }}</strong></div>
+  <div class="entre tenue"><span>Tasa 16% (IVA {{ v.iva16_centavos | pesos }})</span><span class="num">{{ v.total16_centavos | pesos }}</span></div>
+  <div class="entre tenue"><span>Tasa 0%</span><span class="num">{{ v.total0_centavos | pesos }}</span></div>
+  {% for p in v.pagos %}
+    <div class="entre"><span>{{ formas[p.forma] }}</span><span class="num">{{ p.monto_centavos | pesos }}{% if p.cambio_centavos %} <small class="tenue">(cambio {{ p.cambio_centavos | pesos }})</small>{% endif %}</span></div>
+  {% endfor %}
+</div>
+
+<div class="tarjeta">
+  <small class="tenue">Facturación</small><br>
+  {% if v.factura_global %}En la factura global {{ v.factura_global.serie }}-{{ v.factura_global.folio }} ({{ v.factura_global.estado }})
+  {% elif v.facturada_aparte %}Facturada aparte: {{ v.referencia_factura }}
+  {% else %}Pendiente de factura global{% endif %}
+</div>
+{% endblock %}

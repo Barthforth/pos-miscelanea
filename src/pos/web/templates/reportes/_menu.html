@@ -1,0 +1,5 @@
+<nav class="fila" style="margin-bottom:12px;gap:12px">
+  {% for url, nombre in [("/reportes/ventas", "Ventas por día"), ("/reportes/productos", "Utilidad y más vendidos"), ("/reportes/sin-movimiento", "Sin movimiento"), ("/reportes/mermas", "Mermas")] %}
+    <a href="{{ url }}" {% if request.url.path == url %}style="text-decoration:underline"{% endif %}>{{ nombre }}</a>
+  {% endfor %}
+</nav>

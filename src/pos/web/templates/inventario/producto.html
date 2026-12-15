@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.nombre }} · Inventario{% endblock %}
+{% block contenido %}
+{% set es_dueno = request.state.usuario.es_dueno %}
+{% set u = "pz" if p.unidad_venta == "pieza" else "kg" %}
+<p><a href="/inventario">← Inventario</a></p>
+<h1>{{ p.nombre }}</h1>
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Existencia</span><br><span class="total-grande">{{ p.existencia_milesimas | existencia(p.unidad_venta) }}</span></div>
+  <div><span class="tenue">Mínimo</span><br><strong>{{ (p.minimo_milesimas | existencia(p.unidad_venta)) if p.minimo_milesimas is not none else "—" }}</strong></div>
+  <div><span class="tenue">Último costo (sin IVA)</span><br><strong>{{ p.costo_centavos | pesos if p.costo_centavos is not none else "—" }}</strong>{% if p.costo_centavos is not none and p.unidad_venta == "kg" %}/kg{% endif %}</div>
+  <div><span class="tenue">Precio</span><br><strong>{{ p.precio_centavos | pesos }}</strong></div>
+</div>
+{% if p.existencia_milesimas < 0 %}<div class="alerta">Existencia negativa: falta registrar una compra o hacer un ajuste.</div>
+{% elif p.por_acabarse %}<div class="alerta">Está en el mínimo o abajo: toca resurtir.</div>{% endif %}
+
+<div class="rejilla-2" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+  <form method="post" action="/inventario/{{ p.id }}/merma" class="tarjeta rejilla" autocomplete="off">
+    <strong style="grid-column:1/-1">Registrar merma</strong>
+    <label>Cantidad ({{ u }}) <input name="cantidad" required placeholder="{{ '2' if u == 'pz' else '0.500' }}"></label>
+    <label>Causa
+      <select name="causa" required>
+        <option value="">— elegir —</option>
+        {% for k, v in causas.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <label style="grid-column:1/-1">Nota (opcional) <input name="motivo" maxlength="300"></label>
+    <div class="acciones"><button type="submit" class="peligro">Dar de baja</button></div>
+  </form>
+
+  {% if es_dueno %}
+  <form method="post" action="/inventario/{{ p.id }}/ajuste" class="tarjeta rejilla" autocomplete="off">
+    <strong style="grid-column:1/-1">Ajustar a lo contado</strong>
+    <label>Existencia real ({{ u }}) <input name="existencia" required></label>
+    <label>Motivo <input name="motivo" required minlength="3" maxlength="300" placeholder="Inventario inicial"></label>
+    <div class="acciones"><button type="submit">Ajustar</button></div>
+    <small class="tenue" style="grid-column:1/-1">El kárdex guarda la diferencia contra lo que dice el sistema.</small>
+  </form>
+
+  <form method="post" action="/inventario/{{ p.id }}/minimo" class="tarjeta rejilla" autocomplete="off">
+    <strong style="grid-column:1/-1">Mínimo para resurtir</strong>
+    <label>Mínimo ({{ u }}) <input name="minimo" value="{{ minimo }}" placeholder="vacío = sin aviso"></label>
+    <div class="acciones"><button type="submit" class="boton secundario">Guardar mínimo</button></div>
+  </form>
+  {% endif %}
+</div>
+
+<h2 style="font-size:1.1rem">Kárdex (últimos movimientos)</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Movimiento</th><th class="num">Cantidad</th><th class="num">Queda</th><th class="num">Costo</th><th>Detalle</th></tr></thead>
+  <tbody>
+  {% for m in movs %}
+    <tr>
+      <td>{{ m.creado_en | hora_local }}</td>
+      <td>{{ tipos[m.tipo] }}{% if m.causa %}: {{ causas[m.causa] }}{% endif %}</td>
+      <td class="num">{{ "+" if m.cantidad_milesimas > 0 }}{{ m.cantidad_milesimas | existencia(p.unidad_venta) }}</td>
+      <td class="num">{{ m.existencia_resultante_milesimas | existencia(p.unidad_venta) }}</td>
+      <td class="num">{{ m.costo_unitario_centavos | pesos }}</td>
+      <td>
+        {% if m.venta_id %}<a href="/ventas/{{ m.venta_id }}">Venta {{ m.venta_id }}</a>{% endif %}
+        {% if m.compra_id and es_dueno %}<a href="/compras/{{ m.compra_id }}">Compra {{ m.compra_id }}</a>{% endif %}
+        {{ m.motivo or "" }}
+        {% if m.usuario %}<small class="tenue">· {{ m.usuario.nombre }}</small>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Sin movimientos todavía. {% if es_dueno %}Captura la existencia inicial con «Ajustar a lo contado».{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

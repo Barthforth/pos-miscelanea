@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Factura global · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/fiscal">← Fiscal</a></p>
+<h1>Factura global (público en general)</h1>
+{% if facturador.conectado and not facturador.pruebas %}
+<div class="ok">Timbrado conectado: <strong>{{ facturador.nombre }}</strong>. Primero se prepara la global, luego se revisa y al final se timbra.</div>
+{% elif facturador.conectado %}
+<div class="alerta">Timbrado <strong>de prueba</strong>: {{ facturador.descripcion }}</div>
+{% else %}
+<div class="alerta">Se prepara aquí <strong>sin timbrar</strong>. {{ facturador.descripcion }}</div>
+{% endif %}
+{% set cola = facturas | selectattr("en_cola") | list %}
+{% if cola %}
+<div class="error"><strong>En cola para timbrar ({{ cola | length }}):</strong>
+  {% for f in cola %}<a href="/fiscal/global/{{ f.id }}">{{ f.serie }}-{{ f.folio }}</a>{% if f.por_verificar %} (por verificar){% endif %}{{ ", " if not loop.last }}{% endfor %}.
+  El último intento falló; ábrela y vuelve a timbrar cuando haya internet, antes de que venza el plazo.</div>
+{% endif %}
+
+{% if cfg.faltantes %}
+<div class="error">Falta configurar: {{ cfg.faltantes | join(", ") }}. <a href="/fiscal/global/configuracion">Configurar</a></div>
+{% else %}
+<p>Periodicidad: <strong>{{ periodicidades[cfg.periodicidad] }}</strong> · Serie {{ cfg.serie }} · Emisor {{ cfg.nombre }} ({{ cfg.rfc }}) · CP {{ cfg.cp }}
+  · <a href="/fiscal/global/configuracion">Cambiar</a></p>
+{% endif %}
+
+<h2 style="font-size:1.1rem">Periodos con ventas sin factura global</h2>
+<p class="tenue">Plazo: 24 horas después de que cierra el periodo (regla 2.7.1.21 de la RMF).</p>
+<table style="max-width:760px">
+  <thead><tr><th>Periodo</th><th class="num">Tickets</th><th class="num">Total</th><th>Plazo</th><th></th></tr></thead>
+  <tbody>
+  {% for p in pendientes %}
+    <tr>
+      <td>{{ p.periodo.nombre }}</td>
+      <td class="num">{{ p.tickets }}</td>
+      <td class="num">{{ p.total | pesos }}</td>
+      <td>{% if not p.cerrado %}<span class="tenue">en curso</span>
+          {% elif p.vencido %}<span class="insignia pendiente">venció {{ p.limite.strftime("%d/%m %H:%M") }}</span>
+          {% else %}vence {{ p.limite.strftime("%d/%m %H:%M") }}{% endif %}</td>
+      <td><a href="/fiscal/global/vista?dia={{ p.periodo.inicio.isoformat() }}">{{ "Ver avance" if not p.cerrado else "Preparar" }}</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="tenue">{% if cfg.periodicidad %}No hay ventas pendientes de factura global.{% else %}Configura la periodicidad para ver los periodos.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 style="font-size:1.1rem">Facturas globales</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Folio</th><th>Periodo</th><th>Estado</th><th class="num">Tickets</th><th class="num">Subtotal</th><th class="num">IVA 16%</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for f in facturas %}
+    <tr {% if f.situacion in ("descartada", "cancelada") %}class="tenue"{% endif %}>
+      <td><a href="/fiscal/global/{{ f.id }}">{{ f.serie }}-{{ f.folio }}</a></td>
+      <td>{{ f.fecha_inicio.strftime("%d/%m/%Y") }}{% if f.fecha_fin != f.fecha_inicio %} al {{ f.fecha_fin.strftime("%d/%m/%Y") }}{% endif %} <small class="tenue">{{ periodicidades[f.periodicidad] }}</small></td>
+      <td><span class="insignia {{ 'pendiente' if f.estado == 'preparada' or f.situacion == 'cancelada' }}">{{ f.situacion }}</span>{% if f.timbrado_pruebas %} <small class="tenue">(prueba)</small>{% endif %}</td>
+      <td class="num">{{ f.tickets }}</td>
+      <td class="num">{{ f.subtotal_centavos | pesos }}</td>
+      <td class="num">{{ f.iva16_centavos | pesos }}</td>
+      <td class="num">{{ f.total_centavos | pesos }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="tenue">Aún no hay facturas globales.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<form method="get" action="/fiscal/global/vista" class="fila" style="gap:8px">
+  <label>Ver el periodo que contiene el día <input type="date" name="dia" required></label><button type="submit">Ver</button>
+</form>
+{% endblock %}

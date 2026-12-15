@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Inventario · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Inventario</h1>
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Productos activos</span><br><strong>{{ r.productos }}</strong></div>
+  <div><span class="tenue">Valor a costo</span><br><strong>{{ r.valor_centavos | pesos }}</strong></div>
+  <div><a href="/inventario?filtro=acabarse"><span class="tenue">Por acabarse</span><br><strong>{{ r.por_acabarse }}</strong></a></div>
+  <div><a href="/inventario?filtro=negativos"><span class="tenue">Existencia negativa</span><br><strong>{{ r.negativos }}</strong></a></div>
+  {% if r.sin_costo %}<div><span class="tenue">Sin costo</span><br><strong>{{ r.sin_costo }}</strong></div>{% endif %}
+</div>
+
+{% if r.negativos %}
+<div class="alerta">
+  {{ r.negativos }} producto{{ "s" if r.negativos != 1 }} con existencia negativa: se vendió más de lo que se dio de entrada.
+  Registra la compra que falte o haz un ajuste con lo que cuentes.
+</div>
+{% endif %}
+
+<form method="get" action="/inventario" class="tarjeta fila">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nombre o código" autofocus style="flex:1;min-width:200px">
+  <select name="filtro">
+    <option value="" {{ "selected" if not filtro }}>Todos</option>
+    <option value="acabarse" {{ "selected" if filtro == "acabarse" }}>Por acabarse (en el mínimo o abajo)</option>
+    <option value="negativos" {{ "selected" if filtro == "negativos" }}>Existencia negativa</option>
+  </select>
+  <button type="submit">Buscar</button>
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead>
+    <tr><th>Producto</th><th class="num">Existencia</th><th class="num">Mínimo</th><th class="num">Costo</th><th class="num">Valor</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for p in productos %}
+    <tr>
+      <td>{{ p.nombre }}<br><small class="tenue">{{ p.codigo_barras or p.codigo_interno or "" }}</small></td>
+      <td class="num">
+        {{ p.existencia_milesimas | existencia(p.unidad_venta) }}
+        {% if p.existencia_milesimas < 0 %}<span class="insignia pendiente">negativa</span>
+        {% elif p.por_acabarse %}<span class="insignia pendiente">por acabarse</span>{% endif %}
+      </td>
+      <td class="num">{{ p.minimo_milesimas | existencia(p.unidad_venta) if p.minimo_milesimas is not none else "" }}</td>
+      <td class="num">{{ p.costo_centavos | pesos }}</td>
+      <td class="num">{{ valor(p.existencia_milesimas, p.costo_centavos) | pesos }}</td>
+      <td><a href="/inventario/{{ p.id }}">Kárdex</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No hay productos que coincidan.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

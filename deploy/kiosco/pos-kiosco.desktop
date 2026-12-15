@@ -1,0 +1,11 @@
+# Arranque automático de la caja en modo kiosco (sesión gráfica del usuario de la caja).
+# Instalar (como ese usuario):
+#   mkdir -p ~/.local/bin ~/.config/autostart
+#   cp deploy/kiosco/pos-kiosco.sh ~/.local/bin/ && chmod +x ~/.local/bin/pos-kiosco.sh
+#   cp deploy/kiosco/pos-kiosco.desktop ~/.config/autostart/
+[Desktop Entry]
+Type=Application
+Name=POS Miscelánea (caja)
+Exec=sh -c '"$HOME/.local/bin/pos-kiosco.sh"'
+X-GNOME-Autostart-enabled=true
+NoDisplay=false

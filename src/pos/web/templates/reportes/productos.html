@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Utilidad · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+{% include "reportes/_menu.html" %}
+{% set extra_campos = {"orden": orden, "vista": vista} %}
+{% include "reportes/_periodo.html" %}
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Venta sin IVA</div><strong>{{ total.venta_sin_iva | pesos }}</strong></div>
+  <div><div class="tenue">Costo</div><strong>{{ total.costo | pesos }}</strong></div>
+  <div><div class="tenue">Utilidad bruta</div><div class="total-grande">{{ total.utilidad | pesos }}</div></div>
+  <div><div class="tenue">Margen</div><strong>{{ total.margen ~ "%" if total.margen is not none else "—" }}</strong></div>
+</div>
+{% if total.venta_sin_costo %}
+<div class="alerta">{{ total.venta_sin_costo | pesos }} de venta (sin IVA) son de productos que no tenían costo al cobrarse: no entran a la utilidad. Captura su costo en el catálogo o registra su compra.</div>
+{% endif %}
+
+<form method="get" class="fila" style="margin-bottom:12px">
+  <input type="hidden" name="desde" value="{{ p.desde.isoformat() }}"><input type="hidden" name="hasta" value="{{ p.hasta.isoformat() }}">
+  <label>Ver por <select name="vista" onchange="this.form.submit()">
+    <option value="producto" {{ "selected" if vista != "categoria" }}>Producto</option>
+    <option value="categoria" {{ "selected" if vista == "categoria" }}>Categoría</option>
+  </select></label>
+  <label>Ordenar por <select name="orden" onchange="this.form.submit()">
+    {% for clave, par in ordenes.items() %}<option value="{{ clave }}" {{ "selected" if orden == clave }}>{{ par[0] }}</option>{% endfor %}
+  </select></label>
+  <noscript><button type="submit">Ver</button></noscript>
+  <a href="/reportes/productos.csv?desde={{ p.desde.isoformat() }}&hasta={{ p.hasta.isoformat() }}&orden={{ orden }}" class="boton secundario">Descargar CSV</a>
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>#</th><th>{{ "Categoría" if vista == "categoria" else "Producto" }}</th>{% if vista != "categoria" %}<th class="num">Cantidad</th>{% endif %}<th class="num">Venta (con IVA)</th><th class="num">Venta sin IVA</th><th class="num">Costo</th><th class="num">Utilidad</th><th class="num">Margen</th></tr></thead>
+  <tbody>
+  {% for f in filas %}
+    <tr>
+      <td class="tenue">{{ loop.index }}</td>
+      <td>{{ f.nombre }}{% if vista != "categoria" %}<br><small class="tenue">{{ f.categoria }}</small>{% endif %}</td>
+      {% if vista != "categoria" %}<td class="num">{{ f.cantidad_milesimas | existencia(f.unidad) }}</td>{% endif %}
+      <td class="num">{{ f.venta | pesos }}</td>
+      <td class="num">{{ f.venta_sin_iva | pesos }}</td>
+      <td class="num">{{ f.costo | pesos }}{% if f.venta_sin_costo %} <span class="insignia pendiente" title="Parte de la venta no tenía costo">sin costo</span>{% endif %}</td>
+      <td class="num"><strong {% if f.utilidad < 0 %}style="color:var(--error-texto)"{% endif %}>{{ f.utilidad | pesos }}</strong></td>
+      <td class="num">{{ f.margen ~ "%" if f.margen is not none else "—" }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="tenue">Sin ventas en el periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="tenue">Utilidad bruta = venta sin IVA − costo de lo vendido (el costo que tenía el producto al cobrarse). No descuenta mermas, renta ni otros gastos. Margen = utilidad ÷ venta sin IVA.</p>
+{% endblock %}

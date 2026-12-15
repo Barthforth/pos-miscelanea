@@ -1,0 +1,13 @@
+# Báscula por USB-serie: crea un nombre fijo /dev/bascula (no cambia si se conecta en otro
+# puerto USB) y la deja usable por el grupo dialout (el servicio corre como pos ∈ dialout).
+#
+# PENDIENTE: llenar idVendor/idProduct cuando se tenga el modelo de la báscula. Con ella
+# conectada:  udevadm info -a -n /dev/ttyUSB0 | grep -m2 -E 'idVendor|idProduct'
+# Instalar:   sudo cp deploy/udev/99-pos-bascula.rules /etc/udev/rules.d/
+#             sudo udevadm control --reload && sudo udevadm trigger
+# Y en /etc/pos-miscelanea/pos.env:  POS_BASCULA_PUERTO=/dev/bascula
+#
+# Ejemplos comunes de adaptadores (descomenta el que corresponda):
+# FTDI:     SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", SYMLINK+="bascula", GROUP="dialout", MODE="0660"
+# Prolific: SUBSYSTEM=="tty", ATTRS{idVendor}=="067b", ATTRS{idProduct}=="2303", SYMLINK+="bascula", GROUP="dialout", MODE="0660"
+# CH340:    SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", SYMLINK+="bascula", GROUP="dialout", MODE="0660"

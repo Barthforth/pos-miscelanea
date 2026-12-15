@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Tabla ISR · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/fiscal">← Fiscal</a></p>
+<h1>Tabla ISR RESICO {{ anio }}</h1>
+<div class="alerta">La tabla la confirma el contador. El sistema no la inventa: la que viene precargada (2026) es la del art. 113-E de la LISR y está <strong>sin confirmar</strong> hasta que se marque.</div>
+
+<form method="get" action="/fiscal/isr" class="fila" style="gap:8px;margin-bottom:12px">
+  <label>Año <input name="anio" type="number" min="2020" max="2100" value="{{ anio }}" class="chico"></label><button type="submit">Ver</button>
+</form>
+
+{% if tabla %}
+<p>Se usa para {{ anio }}: tabla de <strong>{{ tabla.anio }}</strong>
+  {% if tabla.confirmada %}<span class="insignia">confirmada</span>{% else %}<span class="insignia pendiente">sin confirmar</span>{% endif %}
+  {% if tabla.anio != anio %}<span class="tenue">(no hay tabla de {{ anio }}; se usa la más reciente anterior)</span>{% endif %}</p>
+<table style="max-width:420px">
+  <thead><tr><th class="num">Ingresos del mes hasta</th><th class="num">Tasa</th></tr></thead>
+  <tbody>{% for t in tabla.tramos %}<tr><td class="num">{{ t.hasta | pesos }}</td><td class="num">{{ "%.2f" | format(t.tasa * 100) }}%</td></tr>{% endfor %}</tbody>
+</table>
+<p class="tenue">La tasa se aplica a todos los ingresos del mes (no es progresiva).</p>
+{% else %}
+<p class="tenue">No hay tabla capturada para {{ anio }} ni para años anteriores.</p>
+{% endif %}
+
+<h2 style="font-size:1.1rem">Capturar o corregir la tabla de {{ anio }}</h2>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="post" action="/fiscal/isr" class="tarjeta" style="max-width:520px">
+  <input type="hidden" name="anio" value="{{ anio }}">
+  <label>Un tramo por línea: «hasta» en pesos y tasa<br>
+    <textarea name="texto" rows="7" style="width:100%;font-family:monospace">{{ texto }}</textarea></label>
+  <label class="casilla"><input type="checkbox" name="confirmada" value="1"> El contador confirmó esta tabla</label>
+  <div class="acciones"><button type="submit">Guardar tabla de {{ anio }}</button></div>
+  <small class="tenue">Ejemplo: <code>25,000.00 1.00%</code>. Guardar reemplaza la tabla de ese año.</small>
+</form>
+{% endblock %}

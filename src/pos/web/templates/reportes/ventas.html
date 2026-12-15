@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Reporte de ventas · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+{% include "reportes/_menu.html" %}
+{% include "reportes/_periodo.html" %}
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Vendido</div><div class="total-grande">{{ total.total | pesos }}</div></div>
+  <div><div class="tenue">Tickets</div><strong>{{ total.tickets }}</strong>{% if total.canceladas %} <small class="tenue">(+{{ total.canceladas }} cancelado{{ "s" if total.canceladas != 1 }})</small>{% endif %}</div>
+  <div><div class="tenue">Ticket promedio</div><strong>{{ total.ticket_promedio | pesos }}</strong></div>
+  {% for clave, nombre in formas.items() %}<div><div class="tenue">{{ nombre }}</div><strong>{{ total.por_forma[clave] | pesos }}</strong></div>{% endfor %}
+  <div><div class="tenue">IVA trasladado (16%)</div><strong>{{ total.iva16 | pesos }}</strong></div>
+</div>
+<p class="tenue">Por fecha de cobro. No incluye tickets cancelados. El IVA es el desglose por ticket; el cálculo fiscal del mes está en Fiscal.</p>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Día</th><th class="num">Tickets</th><th class="num">Promedio</th>{% for clave, nombre in formas.items() %}<th class="num">{{ nombre }}</th>{% endfor %}<th class="num">IVA 16%</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for d in dias %}
+    <tr>
+      <td><a href="/ventas?dia={{ d.fecha.isoformat() }}">{{ d.fecha | dia_semana }} {{ d.fecha.strftime("%d/%m/%Y") }}</a></td>
+      <td class="num">{{ d.tickets }}{% if d.canceladas %} <small class="tenue">(+{{ d.canceladas }})</small>{% endif %}</td>
+      <td class="num">{{ d.ticket_promedio | pesos }}</td>
+      {% for clave in formas %}<td class="num">{{ d.por_forma[clave] | pesos }}</td>{% endfor %}
+      <td class="num">{{ d.iva16 | pesos }}</td>
+      <td class="num"><strong>{{ d.total | pesos }}</strong></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="tenue">Sin ventas en el periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

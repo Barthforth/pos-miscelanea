@@ -1,0 +1,35 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Ventas · Miscelánea{% endblock %}
+{% block contenido %}
+<div class="entre">
+  <a href="/m/ventas?dia={{ anterior.isoformat() }}" class="boton secundario flecha" aria-label="Día anterior">‹</a>
+  <h1 style="margin:0">{{ fecha | dia_semana }} {{ fecha.strftime("%d/%m/%Y") }}</h1>
+  {% if siguiente %}<a href="/m/ventas?dia={{ siguiente.isoformat() }}" class="boton secundario flecha" aria-label="Día siguiente">›</a>{% else %}<span style="width:48px"></span>{% endif %}
+</div>
+<form method="get" class="fila" style="margin:10px 0">
+  <input type="date" name="dia" value="{{ fecha.isoformat() }}" max="{{ hoy.isoformat() }}" style="flex:1">
+  <button type="submit" class="secundario">Ver</button>
+</form>
+
+<div class="tarjeta">
+  <small class="tenue">Total cobrado</small>
+  <div class="grande">{{ r.total | pesos }}</div>
+  <div class="tenue">{{ r.tickets }} ticket(s){% if r.canceladas %} · {{ r.canceladas }} cancelado(s){% endif %}</div>
+  <div class="cifras" style="margin-top:10px">
+    {% for clave, nombre in formas.items() %}
+      <div><small>{{ nombre }}</small><strong>{{ r.por_forma[clave] | pesos }}</strong></div>
+    {% endfor %}
+  </div>
+</div>
+
+<ul class="lista">
+  {% for v in ventas %}
+    <li><a href="/m/ventas/{{ v.id }}">
+      <span>#{{ v.id }} · {{ v.pagada_en | hora_local("%H:%M") }}<br><small class="tenue">{{ v.usuario.nombre }} · {{ v.pagos | map(attribute="forma") | join(" + ") }}</small></span>
+      <span class="num">{% if v.estado == "cancelada" %}<s>{{ v.total_centavos | pesos }}</s><br><span class="insignia">cancelada</span>{% else %}{{ v.total_centavos | pesos }}{% endif %}</span>
+    </a></li>
+  {% else %}
+    <li class="tenue">Sin ventas este día.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

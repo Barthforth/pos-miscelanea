@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block titulo %}Respaldos · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Respaldos</h1>
+<p class="tenue" style="margin-top:-8px">Se hace uno al día automáticamente (en la laptop de la tienda) y se guardan 30 días. Cada respaldo se revisa al hacerlo.</p>
+
+{% if atrasado %}
+<div class="error" role="alert">
+  {% if ultimo %}El último respaldo es del {{ ultimo.fecha.strftime("%d/%m/%Y %H:%M") }}: hace más de un día.{% else %}Todavía no hay ningún respaldo.{% endif %}
+  Haz uno ahora y revisa que el respaldo diario esté activo.
+</div>
+{% endif %}
+
+<div class="tarjeta">
+  <p style="margin:0 0 6px">Carpeta: <code>{{ carpeta }}</code></p>
+  <p style="margin:0 0 10px">Copia extra: {% if extra %}<code>{{ extra }}</code>{% else %}<span class="tenue">no configurada (se recomienda una USB: <code>POS_RESPALDO_EXTRA</code>)</span>{% endif %}</p>
+  <form method="post" action="/respaldos/crear"><button type="submit">Respaldar ahora</button></form>
+</div>
+
+{% if prueba %}
+<div class="{{ 'tarjeta' if prueba.ok else 'error' }}" role="status">
+  <strong>Prueba de restauración de {{ prueba.archivo }}:</strong> {{ prueba.mensaje }}
+  {% if prueba.ok %}<br><small class="tenue">La prueba se hizo sobre una copia; la base en uso no se tocó.</small>{% endif %}
+</div>
+{% endif %}
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Respaldo</th><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead>
+  <tbody>
+  {% for r in todos %}
+    <tr>
+      <td><code>{{ r.nombre }}</code></td>
+      <td>{{ r.fecha.strftime("%d/%m/%Y %H:%M") }}</td>
+      <td class="num">{{ "{:,.0f}".format(r.bytes / 1024) }} KB</td>
+      <td><form method="post" action="/respaldos/probar"><input type="hidden" name="archivo" value="{{ r.nombre }}"><button type="submit" class="boton secundario">Probar restauración</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="tenue">No hay respaldos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<details class="tarjeta" style="margin-top:16px">
+  <summary><strong>Cómo restaurar</strong></summary>
+  <p>Restaurar reemplaza toda la base, así que se hace desde la terminal y con el sistema detenido (la base actual se guarda antes, por si acaso):</p>
+  <pre>sudo systemctl stop pos-miscelanea
+sudo -u pos /opt/pos-miscelanea/.venv/bin/python -m pos.respaldo restaurar /var/lib/pos-miscelanea/respaldos/ARCHIVO.db --si
+sudo systemctl start pos-miscelanea</pre>
+  <p class="tenue">Más detalle en <code>docs/fase-13-endurecimiento.md</code>.</p>
+</details>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Báscula · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Báscula</h1>
+<p class="tenue" style="margin-top:-8px">El peso que lee la báscula solo llena el campo «Cant./kg» de la caja; el cajero lo revisa y agrega el producto. Sin báscula, el peso se escribe a mano.</p>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Configuración actual</h2>
+  <p style="margin:0"><strong>{{ bascula.descripcion }}</strong></p>
+  {% if bascula.configurada %}
+    <form method="post" action="/bascula/probar" style="margin-top:10px">
+      <button type="submit">Probar lectura</button>
+      <span class="tenue">Pon algo encima (p. ej. un kilo de algo conocido) y prueba.</span>
+    </form>
+  {% endif %}
+</div>
+
+{% if resultado %}
+  {% if resultado.ok %}
+    <div class="tarjeta">
+      <h2 style="font-size:1.05rem;margin:0 0 8px">Lectura</h2>
+      <table>
+        <tr><th>Peso</th><td><strong>{{ resultado.kg }} kg</strong></td></tr>
+        <tr><th>Estable</th><td>{{ resultado.estable }}</td></tr>
+        <tr><th>Texto que mandó la báscula</th><td><code>{{ resultado.crudo }}</code></td></tr>
+      </table>
+    </div>
+  {% else %}
+    <div class="error" role="alert">{{ resultado.mensaje }}</div>
+  {% endif %}
+{% endif %}
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Puertos serie que ve esta laptop</h2>
+  {% if puertos %}
+    <table>
+      <thead><tr><th>Puerto</th><th>Descripción</th></tr></thead>
+      <tbody>{% for d, desc in puertos %}<tr><td><code>{{ d }}</code></td><td>{{ desc }}</td></tr>{% endfor %}</tbody>
+    </table>
+  {% else %}
+    <p class="tenue" style="margin:0">No se ve ningún puerto serie. Conecta la báscula (o su adaptador USB-serie) y recarga.</p>
+  {% endif %}
+</div>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">Cómo configurarla</h2>
+  <p style="margin-top:0">Se configura en el archivo <code>.env</code> del programa (los datos salen del manual de la báscula) y se reinicia el POS:</p>
+  <table>
+    <thead><tr><th>Ajuste</th><th>Valor actual</th><th>Qué es</th></tr></thead>
+    <tbody>
+      <tr><td><code>POS_BASCULA_PUERTO</code></td><td><code>{{ ajustes.bascula_puerto or "(vacío)" }}</code></td><td>Puerto de la lista de arriba (Fedora: <code>/dev/ttyUSB0</code>; Windows: <code>COM3</code>). Vacío = sin báscula. <code>simulada:0.750</code> para probar sin aparato.</td></tr>
+      <tr><td><code>POS_BASCULA_BAUDIOS</code></td><td><code>{{ ajustes.bascula_baudios }}</code></td><td>Velocidad (casi siempre 9600).</td></tr>
+      <tr><td><code>POS_BASCULA_FORMATO</code></td><td><code>{{ ajustes.bascula_formato }}</code></td><td>Bits de datos, paridad y parada: <code>8N1</code>, <code>7E1</code>…</td></tr>
+      <tr><td><code>POS_BASCULA_COMANDO</code></td><td><code>{{ ajustes.bascula_comando or "(vacío)" }}</code></td><td>Vacío si la báscula manda el peso sola. Si hay que pedírselo: p. ej. <code>P</code>, <code>W&lt;CR&gt;</code> o <code>&lt;ENQ&gt;</code>.</td></tr>
+      <tr><td><code>POS_BASCULA_UNIDAD</code></td><td><code>{{ ajustes.bascula_unidad }}</code></td><td>Unidad si la báscula manda solo el número: <code>kg</code> o <code>g</code>.</td></tr>
+      <tr><td><code>POS_BASCULA_SEGUNDOS</code></td><td><code>{{ ajustes.bascula_segundos }}</code></td><td>Cuánto esperar un peso estable.</td></tr>
+    </tbody>
+  </table>
+  <p class="tenue" style="margin-bottom:0">En Fedora, el usuario que corre el POS debe estar en el grupo <code>dialout</code> para abrir el puerto.</p>
+</div>
+{% endblock %}

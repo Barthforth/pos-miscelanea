@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block titulo %}Piloto · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Piloto en paralelo</h1>
+<p class="tenue" style="margin-top:-8px">Durante una semana se cobra con el POS <strong>y</strong> se sigue con el método de siempre. Cada noche anotas aquí lo que dijo el método actual y el POS lo compara. Al final tú decides si ya se deja el método anterior.</p>
+
+<div class="tarjeta">
+  <h2 style="font-size:1.05rem;margin:0 0 8px">¿Ya puede dejarse el método anterior?</h2>
+  {% if not periodo.definido %}
+    <p style="margin:0" class="tenue">Primero fija las fechas del piloto.</p>
+  {% else %}
+    <ul style="margin:0;padding-left:20px">
+      {% for c in resumen.criterios %}<li>{{ "✅" if c.cumple else "⬜" }} {{ c.texto }}</li>{% endfor %}
+    </ul>
+    <p style="margin:8px 0 0"><strong>{% if resumen.listo %}Se cumplen todos los criterios. La decisión es tuya (y del contador para lo fiscal).{% else %}Todavía no: sigue con los dos métodos.{% endif %}</strong></p>
+  {% endif %}
+</div>
+
+<div class="rejilla-2">
+<section>
+  <h2 style="font-size:1.1rem">Fechas</h2>
+  <form method="post" action="/piloto/periodo" class="tarjeta fila" style="align-items:end;gap:12px">
+    <label>Primer día <input type="date" name="inicio" required value="{{ periodo.inicio.isoformat() if periodo.inicio else hoy.isoformat() }}"></label>
+    <label>Último día <input type="date" name="fin" required value="{{ periodo.fin.isoformat() if periodo.fin else '' }}"></label>
+    <button type="submit" class="boton secundario">Guardar</button>
+  </form>
+  {% if periodo.definido %}<p class="tenue"><small>{% if periodo.activo(hoy) %}El piloto está en curso.{% elif hoy < periodo.inicio %}Empieza el {{ periodo.inicio.strftime("%d/%m/%Y") }}.{% else %}Terminó el {{ periodo.fin.strftime("%d/%m/%Y") }}.{% endif %}</small></p>{% endif %}
+</section>
+
+<section>
+  <h2 style="font-size:1.1rem">Problemas reportados</h2>
+  <div class="tarjeta">
+    {% if abiertas %}
+      <ul style="margin:0;padding-left:20px">
+      {% for i in abiertas[:5] %}<li>{% if i.gravedad == "bloquea" %}<span class="insignia pendiente">bloquea</span> {% endif %}#{{ i.id }} {{ i.descripcion | truncate(80) }}</li>{% endfor %}
+      </ul>
+    {% else %}<p style="margin:0" class="tenue">Ninguno abierto.</p>{% endif %}
+    <p style="margin:8px 0 0"><a href="/incidencias">Ver todos y resolver</a> · Cualquiera puede reportar con «Reportar problema» (arriba a la derecha).</p>
+  </div>
+</section>
+</div>
+
+<h2 style="font-size:1.1rem">Lista de arranque</h2>
+<table>
+  <tbody>
+  {% for r in arranque %}
+    <tr>
+      <td style="width:2em">{{ {"ok": "✅", "aviso": "⚠️", "falta": "❌"}[r.estado] }}</td>
+      <td><strong>{{ r.nombre }}</strong><br><small>{{ r.detalle }}</small></td>
+      <td>{% if r.enlace %}<a href="{{ r.enlace }}">Ir</a>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2 style="font-size:1.1rem" id="comparacion">Comparación diaria</h2>
+{% if not periodo.definido %}
+  <p class="tenue">Fija las fechas para empezar a comparar.</p>
+{% elif not resumen.dias %}
+  <p class="tenue">El piloto todavía no empieza.</p>
+{% else %}
+<p class="tenue"><small>«Cuadra» si la diferencia es de {{ tolerancia | pesos }} o menos. Si no cuadra, anota por qué (p. ej. «se olvidó cobrar en el POS un refresco»). Tarjeta del POS = ventas y abonos con tarjeta (lo que pasa por la terminal). Lo fiado entra en el total del POS.</small></p>
+{% set dias_semana = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"] %}
+{% for d in resumen.dias %}<form id="dia-{{ d.fecha.isoformat() }}" method="post" action="/piloto/dia" autocomplete="off"><input type="hidden" name="fecha" value="{{ d.fecha.isoformat() }}"></form>{% endfor %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Día</th><th class="num">POS</th><th>Método actual</th><th class="num">Dif.</th><th class="num">Tarjeta POS</th><th>Terminal</th><th class="num">Dif.</th><th>Notas</th><th>Estado</th><th></th></tr></thead>
+  <tbody>
+  {% for d in resumen.dias | reverse %}
+    {% set r = d.registro %}
+    <tr>
+      {% set f = "dia-" ~ d.fecha.isoformat() %}
+      <td style="white-space:nowrap">{{ dias_semana[d.fecha.weekday()] }} {{ d.fecha.strftime("%d/%m") }}<br><small class="tenue">{{ d.tickets }} ticket{{ "s" if d.tickets != 1 }}{% if d.canceladas %} · {{ d.canceladas }} canc.{% endif %}</small></td>
+      <td class="num">{{ d.pos_total | pesos }}{% if d.pos_fiado %}<br><small class="tenue">fiado {{ d.pos_fiado | pesos }}</small>{% endif %}</td>
+      <td><input form="{{ f }}" name="total_metodo" inputmode="decimal" class="chico" value="{{ '%.2f' % (r.total_metodo_centavos / 100) if r and r.total_metodo_centavos is not none else '' }}" placeholder="0.00"></td>
+      <td class="num">{{ d.dif_total | pesos if d.dif_total is not none else "" }}</td>
+      <td class="num">{{ d.pos_tarjeta | pesos }}</td>
+      <td><input form="{{ f }}" name="tarjeta_terminal" inputmode="decimal" class="chico" value="{{ '%.2f' % (r.tarjeta_terminal_centavos / 100) if r and r.tarjeta_terminal_centavos is not none else '' }}" placeholder="0.00"></td>
+      <td class="num">{{ d.dif_tarjeta | pesos if d.dif_tarjeta is not none else "" }}</td>
+      <td><input form="{{ f }}" name="notas" value="{{ r.notas or '' if r else '' }}" maxlength="1000" placeholder="Por qué no cuadra" style="min-width:140px"></td>
+      <td>{% if d.estado == "cuadra" %}✅ cuadra{% elif d.estado == "explicado" %}📝 explicado{% elif d.estado == "revisar" %}<span class="insignia pendiente">revisar</span>{% else %}<span class="tenue">pendiente</span>{% endif %}</td>
+      <td><button form="{{ f }}" type="submit" class="boton secundario">Guardar</button></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th>Total</th><th class="num">{{ resumen.pos_total | pesos }}</th><th>{{ resumen.metodo_total | pesos }}</th><th colspan="7"></th></tr></tfoot>
+</table>
+</div>
+<p><a href="/piloto/comparacion.csv">Descargar la comparación (CSV)</a></p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Entrar · Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Entrar</h1>
+<p class="tenue">Consulta de ventas, inventario y reportes. Desde aquí no se cobra ni se cambia nada.</p>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/m/entrar" class="tarjeta">
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  <label>Usuario
+    <input name="nombre" value="{{ nombre }}" autocomplete="username" autocapitalize="off" required maxlength="40">
+  </label>
+  <label>Contraseña
+    <input name="contrasena" type="password" autocomplete="current-password" required maxlength="128">
+  </label>
+  <button type="submit" style="width:100%">Entrar</button>
+</form>
+<p class="tenue" style="font-size:.85rem">La contraseña la asigna el dueño en la caja: Usuarios → Acceso desde el celular. No es el PIN.</p>
+{% endblock %}

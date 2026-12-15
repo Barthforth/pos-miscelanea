@@ -1,0 +1,52 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Reportes · Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+<div class="chips">
+  {% for nombre, r in rapidos.items() %}
+    <a href="/m/reportes?desde={{ r.desde.isoformat() }}&hasta={{ r.hasta.isoformat() }}" class="{{ 'activo' if r == p }}">{{ nombre }}</a>
+  {% endfor %}
+</div>
+<form method="get" class="fila fechas" style="margin-bottom:10px">
+  <input type="date" name="desde" value="{{ p.desde.isoformat() }}" max="{{ hoy.isoformat() }}" style="flex:1;min-width:0" aria-label="Desde">
+  <input type="date" name="hasta" value="{{ p.hasta.isoformat() }}" max="{{ hoy.isoformat() }}" style="flex:1;min-width:0" aria-label="Hasta">
+  <button type="submit" class="secundario" style="padding:10px">Ver</button>
+</form>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+<div class="tarjeta">
+  <small class="tenue">{{ p.desde.strftime("%d/%m/%Y") }}{% if p.hasta != p.desde %} al {{ p.hasta.strftime("%d/%m/%Y") }}{% endif %}</small>
+  <div class="grande">{{ total.total | pesos }}</div>
+  <div class="tenue">{{ total.tickets }} ticket(s){% if total.tickets %} · promedio {{ total.ticket_promedio | pesos }}{% endif %}{% if total.canceladas %} · {{ total.canceladas }} cancelado(s){% endif %}</div>
+  <div class="cifras" style="margin-top:10px">
+    <div><small>Utilidad bruta</small><strong>{{ utilidad.utilidad | pesos }}</strong></div>
+    <div><small>Margen</small><strong>{% if utilidad.margen is not none %}{{ utilidad.margen }}%{% else %}—{% endif %}</strong></div>
+  </div>
+  {% if utilidad.venta_sin_costo %}<small class="tenue">{{ utilidad.venta_sin_costo | pesos }} vendidos sin costo capturado no entran a la utilidad.</small>{% endif %}
+</div>
+
+{% if dias|length > 1 %}
+<h2>Por día</h2>
+<table>
+  <thead><tr><th>Día</th><th class="num">Tickets</th><th class="num">Total</th></tr></thead>
+  <tbody>
+  {% for d in dias %}
+    <tr><td><a href="/m/ventas?dia={{ d.fecha.isoformat() }}">{{ d.fecha | dia_semana }} {{ d.fecha.strftime("%d/%m") }}</a></td><td class="num">{{ d.tickets }}</td><td class="num">{{ d.total | pesos }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Más vendidos</h2>
+<ul class="lista">
+  {% for f in top %}
+    <li>
+      <span>{{ f.nombre }}<br><small class="tenue">{{ f.cantidad_milesimas | existencia(f.unidad) }}</small></span>
+      <span class="num">{{ f.venta | pesos }}</span>
+    </li>
+  {% else %}
+    <li class="tenue">Sin ventas en el periodo.</li>
+  {% endfor %}
+</ul>
+<p class="tenue" style="font-size:.85rem">Los reportes completos, CSV y el cálculo fiscal están en la caja.</p>
+{% endblock %}

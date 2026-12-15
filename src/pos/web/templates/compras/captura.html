@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titulo %}Compra sin factura · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras">← Compras</a></p>
+<h1>Compra sin factura</h1>
+<p class="tenue">Para lo que compras sin CFDI (central de abastos, tienda). Cuenta para inventario y costo, no para el IVA acreditable. Si tienes la factura, mejor <a href="/compras/xml/subir">súbela como XML</a>.</p>
+
+{% include "compras/_productos.html" %}
+<form method="post" action="/compras/{{ c.id }}/linea" class="tarjeta rejilla" autocomplete="off">
+  <label style="grid-column:span 2">Producto <small>escribe nombre o código y elige de la lista, o escanea</small>
+    <input name="producto" list="lista-productos" required autofocus id="producto">
+  </label>
+  <label>Cantidad <input name="cantidad" required placeholder="24 / 12.5"></label>
+  <label>Se compró
+    <select name="empaque">
+      <option value="suelto">por pieza / por kg</option>
+      <option value="caja">por caja (usa «unidades por caja»)</option>
+    </select>
+  </label>
+  <label>Pagaste por este renglón <input name="importe" required placeholder="0.00" inputmode="decimal"></label>
+  <div class="acciones"><button type="submit">Agregar renglón</button></div>
+</form>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Producto</th><th>Capturado</th><th class="num">Entra al inventario</th><th class="num">Pagado</th><th class="num">Costo unitario</th><th></th></tr></thead>
+  <tbody>
+  {% for lin in c.lineas %}
+    <tr>
+      <td>{{ lin.descripcion }}</td>
+      <td>{{ lin.cantidad_documento }}</td>
+      <td class="num">{{ lin.cantidad_milesimas | existencia(lin.producto.unidad_venta) }}</td>
+      <td class="num">{{ lin.importe_centavos | pesos }}</td>
+      <td class="num">{{ costo(lin.importe_centavos, lin.cantidad_milesimas) | pesos }}{{ "/kg" if lin.producto.unidad_venta == "kg" }}</td>
+      <td><form method="post" action="/compras/{{ c.id }}/linea/{{ lin.id }}/quitar"><button class="enlace" type="submit" title="Quitar">✕</button></form></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">Agrega los productos que compraste.</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if c.lineas %}<tfoot><tr><th colspan="3">Total</th><th class="num">{{ total | pesos }}</th><th colspan="2"></th></tr></tfoot>{% endif %}
+</table>
+</div>
+
+{% if c.lineas %}
+<form method="post" action="/compras/{{ c.id }}/registrar" class="tarjeta rejilla" style="margin-top:16px" autocomplete="off">
+  <label>Proveedor (opcional) <input name="proveedor" maxlength="200" placeholder="Central de abastos"></label>
+  <label>Fecha <input type="date" name="fecha" value="{{ hoy.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+  <label>Pagaste con
+    <select name="forma_pago" required>
+      {% for k, v in formas.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+    </select>
+  </label>
+  <label style="grid-column:1/-1">Notas (opcional) <input name="notas" maxlength="500"></label>
+  <div class="acciones">
+    <button type="submit" class="grande">Registrar compra</button>
+    <small class="tenue">Suma al inventario y actualiza el costo de cada producto.</small>
+  </div>
+</form>
+{% endif %}
+<form method="post" action="/compras/{{ c.id }}/descartar" onsubmit="return confirm('¿Descartar esta captura?')">
+  <button type="submit" class="peligro">Descartar captura</button>
+</form>
+{% endblock %}

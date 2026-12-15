@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block titulo %}{{ "Editar" if producto else "Nuevo" }} producto · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>{{ "Editar: " ~ producto.nombre if producto else "Nuevo producto" }}</h1>
+
+{% if errores %}
+<div class="error" role="alert">
+  <strong>Revisa lo siguiente:</strong>
+  <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" class="tarjeta rejilla">
+  <label style="grid-column: 1 / -1">Nombre *
+    <input name="nombre" value="{{ v.nombre or '' }}" required maxlength="120">
+  </label>
+  <label>Código de barras
+    <input name="codigo_barras" value="{{ v.codigo_barras or '' }}" autocomplete="off">
+    <small>Escanéalo aquí con el lector</small>
+  </label>
+  <label>Código interno
+    <input name="codigo_interno" value="{{ v.codigo_interno or '' }}" autocomplete="off">
+    <small>Para productos sin código (pan, fruta)</small>
+  </label>
+  <label>Categoría
+    <input name="categoria" value="{{ v.categoria or '' }}" maxlength="60">
+  </label>
+  <label>Unidad de venta *
+    <select name="unidad_venta">
+      <option value="pieza" {{ "selected" if v.unidad_venta == "pieza" }}>Pieza</option>
+      <option value="kg" {{ "selected" if v.unidad_venta == "kg" }}>Kilo (granel)</option>
+    </select>
+  </label>
+  <label>Precio al público, con IVA *
+    <input name="precio" value="{{ v.precio or '' }}" inputmode="decimal" placeholder="18.00" required>
+    <small>Si es por kilo, precio por kg</small>
+  </label>
+  <label>Costo unitario, sin IVA
+    <input name="costo" value="{{ v.costo or '' }}" inputmode="decimal" placeholder="12.50">
+  </label>
+  <label>Tasa de IVA *
+    <select name="tasa_iva" required>
+      <option value="" {{ "selected" if not v.tasa_iva }}>— Elegir (la define el contador) —</option>
+      <option value="16" {{ "selected" if v.tasa_iva == "16" }}>16%</option>
+      <option value="0" {{ "selected" if v.tasa_iva == "0" }}>0%</option>
+    </select>
+  </label>
+  <label class="casilla">
+    <input type="checkbox" name="tasa_confirmada" {{ "checked" if v.tasa_confirmada }}>
+    El contador confirmó la tasa
+  </label>
+  <label>Clave SAT de producto
+    <input name="clave_prod_serv" value="{{ v.clave_prod_serv or '' }}" inputmode="numeric" maxlength="8" placeholder="8 dígitos">
+  </label>
+  <label>Clave SAT de unidad
+    <input name="clave_unidad" value="{{ v.clave_unidad or '' }}" maxlength="3" placeholder="H87 / KGM">
+    <small>Vacío: H87 (pieza) o KGM (kg)</small>
+  </label>
+  <label>Unidades por caja
+    <input name="unidades_por_caja" value="{{ v.unidades_por_caja or '' }}" inputmode="numeric">
+    <small>Para comprar por caja y vender por pieza</small>
+  </label>
+  <label class="casilla">
+    <input type="checkbox" name="activo" {{ "checked" if v.activo }}> Activo (se puede vender)
+  </label>
+  <label class="casilla">
+    <input type="checkbox" name="boton_rapido" {{ "checked" if v.boton_rapido }}> Botón rápido en la caja
+  </label>
+  <div class="acciones">
+    <button type="submit">Guardar</button>
+    <a class="boton secundario" href="/catalogo">Cancelar</a>
+  </div>
+</form>
+
+{% if cambios %}
+<h2 style="font-size:1.1rem">Últimos cambios</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha (UTC)</th><th>Campo</th><th>Antes</th><th>Después</th><th>Origen</th></tr></thead>
+  <tbody>
+  {% for c in cambios %}
+    <tr><td>{{ c.cambiado_en }}</td><td>{{ c.campo }}</td><td>{{ c.valor_anterior or "—" }}</td><td>{{ c.valor_nuevo or "—" }}</td><td>{{ c.origen }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

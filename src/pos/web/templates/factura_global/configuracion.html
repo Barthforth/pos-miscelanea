@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Configurar factura global · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/fiscal/global">← Factura global</a></p>
+<h1>Configurar la factura global</h1>
+<div class="alerta">La <strong>periodicidad</strong> la decides con tu contador (el plan recomienda diaria o semanal). Para RESICO: diaria, semanal, quincenal o mensual.</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+{% if not cfg.rfc %}<div class="error">Falta el RFC del negocio: captúralo en <a href="/compras">Compras</a>.</div>{% endif %}
+<form method="post" action="/fiscal/global/configuracion" class="tarjeta rejilla" style="max-width:640px" autocomplete="off">
+  <label style="grid-column:1/-1">Nombre del emisor (como en tu constancia de situación fiscal)
+    <input name="nombre" value="{{ cfg.nombre }}" required></label>
+  <label>Código postal de expedición <input name="cp" value="{{ cfg.cp }}" inputmode="numeric" pattern="\d{5}" required class="chico"></label>
+  <label>Serie <input name="serie" value="{{ cfg.serie }}" maxlength="10" required class="chico"></label>
+  <label>Periodicidad
+    <select name="periodicidad" required>
+      <option value="">— elige —</option>
+      {% for k, n in periodicidades.items() %}<option value="{{ k }}" {{ "selected" if cfg.periodicidad == k }}>{{ n }}</option>{% endfor %}
+    </select></label>
+  <label>Cobros con tarjeta se reportan como
+    <select name="forma_tarjeta" required>
+      <option value="">— elige —</option>
+      {% for k, n in formas_tarjeta.items() %}<option value="{{ k }}" {{ "selected" if cfg.forma_tarjeta == k }}>{{ k }} · {{ n }}</option>{% endfor %}
+    </select></label>
+  <div class="acciones"><button type="submit">Guardar</button></div>
+  <small class="tenue" style="grid-column:1/-1">RFC: {{ cfg.rfc or "—" }} · Régimen 626 (RESICO). Receptor fijo: XAXX010101000 · PUBLICO EN GENERAL · régimen 616 · uso S01.
+  La semana va de lunes a domingo y se corta al cambiar de mes.</small>
+</form>
+{% endblock %}

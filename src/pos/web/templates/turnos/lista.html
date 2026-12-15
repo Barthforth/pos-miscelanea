@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Cortes · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Cortes de caja</h1>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>#</th><th>Abierto</th><th>Cerrado</th><th>Cerró</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferencia</th><th>Tarjeta</th></tr></thead>
+  <tbody>
+  {% for t in turnos %}
+    <tr>
+      <td><a href="{{ '/turno' if t.estado == 'abierto' else '/turnos/' ~ t.id }}">{{ t.id }}</a></td>
+      <td>{{ t.abierto_en | hora_local }}{% if t.automatico %} <span class="insignia pendiente">automático</span>{% endif %}</td>
+      {% if t.estado == "abierto" %}
+        <td colspan="6"><span class="insignia">abierto</span></td>
+      {% else %}
+        <td>{{ t.cerrado_en | hora_local }}</td>
+        <td>{{ t.cerrado_por.nombre }}</td>
+        <td class="num">{{ t.efectivo_esperado_centavos | pesos }}</td>
+        <td class="num">{{ t.efectivo_contado_centavos | pesos }}</td>
+        <td class="num">{% set d = t.diferencia_efectivo %}{% if d == 0 %}cuadra{% elif d > 0 %}+{{ d | pesos }}{% else %}<strong style="color:var(--error-texto)">{{ d | pesos }}</strong>{% endif %}</td>
+        <td>{% set dt = t.diferencia_tarjeta %}{% if dt is none %}<span class="tenue">—</span>{% elif dt == 0 %}cuadra{% else %}<strong style="color:var(--error-texto)">{{ dt | pesos }}</strong>{% endif %}</td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="tenue">Todavía no hay turnos.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

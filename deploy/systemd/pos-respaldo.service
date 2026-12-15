@@ -1,0 +1,25 @@
+# Respaldo diario de la base: copia consistente, verificada, 30 días de retención.
+# Lo dispara pos-respaldo.timer. A mano: sudo systemctl start pos-respaldo
+# Resultado: journalctl -u pos-respaldo  (y queda anotado en la Bitácora)
+
+[Unit]
+Description=Respaldo diario del POS Miscelanea
+
+[Service]
+Type=oneshot
+User=pos
+Group=pos
+WorkingDirectory=/opt/pos-miscelanea
+EnvironmentFile=/etc/pos-miscelanea/pos.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/pos-miscelanea/.venv/bin/python -m pos.respaldo crear
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pos-miscelanea
+# Si usas POS_RESPALDO_EXTRA (USB), agrega su carpeta con:
+#   sudo systemctl edit pos-respaldo   ->   [Service]  ReadWritePaths=/run/media/caja/RESPALDOS
+ProtectHome=yes
+PrivateTmp=yes

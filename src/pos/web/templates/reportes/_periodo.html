@@ -1,0 +1,12 @@
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="get" class="tarjeta fila">
+  <label>Desde <input type="date" name="desde" value="{{ p.desde.isoformat() }}" max="{{ hoy.isoformat() }}"></label>
+  <label>Hasta <input type="date" name="hasta" value="{{ p.hasta.isoformat() }}" max="{{ hoy.isoformat() }}"></label>
+  {% for nombre, valor in extra_campos | default({}) | dictsort %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+  <button type="submit" class="boton secundario">Ver</button>
+  <span class="fila" style="gap:10px">
+  {% for nombre, r in rapidos.items() %}
+    <a href="?desde={{ r.desde.isoformat() }}&hasta={{ r.hasta.isoformat() }}{% for k, v in extra_campos | default({}) | dictsort %}&{{ k }}={{ v }}{% endfor %}">{{ nombre }}</a>
+  {% endfor %}
+  </span>
+</form>

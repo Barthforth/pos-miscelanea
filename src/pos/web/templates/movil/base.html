@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f6f50">
+  <meta name="robots" content="noindex">
+  <title>{% block titulo %}Miscelánea{% endblock %}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icono-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icono-192.png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fondo: #f7f7f5; --superficie: #ffffff; --texto: #1d1d1b; --tenue: #6b6b66;
+      --borde: #d9d9d4; --acento: #1f6f50; --acento-texto: #ffffff;
+      --alerta-fondo: #fff4d6; --alerta-texto: #6b4e00; --error-fondo: #fde8e6; --error-texto: #8a1c12;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fondo: #181817; --superficie: #222220; --texto: #ececea; --tenue: #a3a39d;
+        --borde: #3a3a37; --acento: #5cc39a; --acento-texto: #0d2a1f;
+        --alerta-fondo: #3a3014; --alerta-texto: #f2d58a; --error-fondo: #3d1b17; --error-texto: #f4b4ab;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); font-size: 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--superficie); border-bottom: 1px solid var(--borde); }
+    header strong { font-size: 1.05rem; }
+    main { padding: 12px 14px 88px; max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 1.25rem; margin: 4px 0 12px; }
+    h2 { font-size: 1.05rem; margin: 18px 0 8px; }
+    a { color: var(--acento); }
+    .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+    .alerta { background: var(--alerta-fondo); color: var(--alerta-texto); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .error { background: var(--error-fondo); color: var(--error-texto); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+    .ok { border-left: 4px solid var(--acento); padding: 8px 12px; margin-bottom: 10px; background: var(--superficie); }
+    .tenue { color: var(--tenue); }
+    .grande { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cifras div small { display: block; color: var(--tenue); font-size: .8rem; }
+    .cifras strong { font-variant-numeric: tabular-nums; }
+    .lista { list-style: none; margin: 0; padding: 0; background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; }
+    .lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--borde); }
+    .lista li:last-child { border-bottom: none; }
+    .lista a { text-decoration: none; color: inherit; display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+    .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .insignia { display: inline-block; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: .75rem; background: var(--alerta-fondo); color: var(--alerta-texto); }
+    .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .fechas { flex-wrap: nowrap; }
+    @media (max-width: 359px) { .fechas { flex-wrap: wrap; } .fechas input { flex-basis: 130px !important; } .fechas button { width: 100%; } }
+    .flecha { min-width: 48px; min-height: 48px; font-size: 1.3rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+    .entre { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    input, select { font: inherit; padding: 10px; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); color: var(--texto); width: 100%; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; margin-bottom: 10px; }
+    button, .boton { font: inherit; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--acento); background: var(--acento); color: var(--acento-texto); text-decoration: none; display: inline-block; text-align: center; }
+    .boton.secundario, button.secundario { background: transparent; color: var(--acento); }
+    button.enlace { background: none; border: none; color: var(--acento); padding: 0; font-weight: 600; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chips a { white-space: nowrap; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 999px; text-decoration: none; color: var(--texto); background: var(--superficie); font-size: .9rem; }
+    .chips a.activo { border-color: var(--acento); color: var(--acento); font-weight: 600; }
+    nav.abajo { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--borde); padding-bottom: env(safe-area-inset-bottom); }
+    nav.abajo a { text-align: center; padding: 12px 4px; text-decoration: none; color: var(--tenue); font-weight: 600; font-size: .9rem; }
+    nav.abajo a.activo { color: var(--acento); }
+    table { width: 100%; border-collapse: collapse; background: var(--superficie); border-radius: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borde); }
+    th { font-size: .8rem; color: var(--tenue); }
+{% include "_menu_estilo.css" %}
+    header.barra { position: sticky; top: 0; z-index: 20; }
+    nav.abajo { z-index: 10; }
+    .menu-panel { padding: 8px 14px 14px; }
+    .menu-panel a { min-height: 52px; font-size: 1.05rem; }
+    .menu-panel a small { margin-left: auto; padding-left: 12px; font-weight: 400; color: var(--tenue); text-align: right; }
+    .menu-panel form { border-top: 1px solid var(--borde); margin-top: 8px; padding-top: 12px; }
+    .menu-panel form button { width: 100%; min-height: 48px; }
+  </style>
+</head>
+<body>
+  {% set yo = request.state.usuario %}
+  {% set secciones = [
+    ("hoy", "/m", "Hoy", "ventas, turno y efectivo"),
+    ("ventas", "/m/ventas", "Ventas", "por día y por ticket"),
+    ("inventario", "/m/inventario", "Inventario", "existencias y por acabarse"),
+    ("reportes", "/m/reportes", "Reportes", "periodos y más vendidos"),
+  ] %}
+  <header class="barra">
+    <strong>Miscelánea <span class="tenue" style="font-weight:400;font-size:.8rem">· solo consulta</span></strong>
+    {% if yo %}
+      <details class="menu">
+        <summary aria-label="Menú">{% include "_menu_icono.html" %}</summary>
+        <nav class="menu-panel" aria-label="Menú">
+          {% for clave, url, nombre, detalle in secciones %}
+            <a href="{{ url }}"{% if seccion == clave %} aria-current="page"{% endif %}>{{ nombre }} <small>{{ detalle }}</small></a>
+          {% endfor %}
+          {% if not es_remoto(request) %}<a href="/caja">Volver a la caja <small>solo en la laptop</small></a>{% endif %}
+          <form method="post" action="/salir">
+            <button class="secundario" type="submit">Salir ({{ yo.nombre }})</button>
+          </form>
+        </nav>
+      </details>
+    {% endif %}
+  </header>
+  <main>
+    {% for a in avisos(request) %}
+      <div class="{{ 'error' if a.tipo == 'error' else ('alerta' if a.tipo == 'alerta' else 'ok') }}" role="status">{{ a.texto }}</div>
+    {% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+  {% if yo %}
+  <nav class="abajo" aria-label="Secciones">
+    {% for clave, url, nombre, _ in secciones %}
+      <a href="{{ url }}" class="{{ 'activo' if seccion == clave }}"{% if seccion == clave %} aria-current="page"{% endif %}>{{ nombre }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <script>
+{% include "_menu.js" %}
+    // El service worker solo funciona en contexto seguro (HTTPS o la propia laptop).
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/m" }).catch(() => {});
+    }
+  </script>
+</body>
+</html>

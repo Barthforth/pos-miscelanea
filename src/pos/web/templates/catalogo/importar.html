@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Importar catálogo · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Importar catálogo desde CSV</h1>
+
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+{% if resultado and resultado.aplicado %}
+<div class="ok">
+  Importación aplicada: {{ resultado.creados }} creados, {{ resultado.actualizados }} actualizados.
+  <a href="/catalogo">Ver catálogo</a>
+</div>
+{% endif %}
+
+{% if not resultado or resultado.aplicado %}
+<div class="tarjeta">
+  <p>
+    Columnas obligatorias: <code>nombre</code>, <code>unidad_venta</code>, <code>precio</code> (con IVA) y <code>tasa_iva</code> (16 o 0, según el contador).
+    Las opcionales son: {% for c in columnas if c not in ["nombre","unidad_venta","precio","tasa_iva"] %}<code>{{ c }}</code>{{ ", " if not loop.last }}{% endfor %}.
+  </p>
+  <p>
+    Separador: coma o punto y coma. Codificación: UTF-8 o la de Excel.
+    Para emparejar con productos que ya existen se usa el código de barras, luego el código interno y, si la fila no trae códigos, el nombre exacto.
+    Al actualizar, solo se cambian las columnas que vienen en el archivo.
+  </p>
+  <p><a href="/catalogo/plantilla.csv">Descargar plantilla</a></p>
+  <form method="post" enctype="multipart/form-data" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+    <input type="file" name="archivo" accept=".csv,text/csv" required>
+    <button type="submit">Revisar archivo</button>
+  </form>
+  <p><small>Primero se muestra una vista previa. No se guarda nada hasta que confirmes.</small></p>
+</div>
+{% endif %}
+
+{% if resultado and not resultado.aplicado %}
+<div class="tarjeta">
+  <p>
+    <strong>Vista previa:</strong> {{ resultado.creados }} por crear, {{ resultado.actualizados }} por actualizar,
+    <strong>{{ resultado.con_error }} con error</strong>.
+    {% if resultado.ignoradas %}<br>Columnas ignoradas (no se reconocen): {{ resultado.ignoradas | join(", ") }}{% endif %}
+  </p>
+  {% if resultado.con_error %}
+    <div class="error">Corrige el archivo y vuelve a subirlo. Se importa todo o nada.</div>
+    <a class="boton secundario" href="/catalogo/importar">Subir otro archivo</a>
+  {% elif resultado.filas %}
+    <form method="post" style="display:flex;gap:8px;flex-wrap:wrap">
+      <textarea name="contenido" hidden>{{ contenido }}</textarea>
+      <input type="hidden" name="aplicar" value="1">
+      <button type="submit">Confirmar importación</button>
+      <a class="boton secundario" href="/catalogo/importar">Cancelar</a>
+    </form>
+  {% else %}
+    <div class="alerta">El archivo no tiene filas de productos.</div>
+  {% endif %}
+</div>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Línea</th><th>Producto</th><th>Acción</th><th>IVA</th><th class="num">Precio</th><th>Detalle</th></tr></thead>
+  <tbody>
+  {% for f in resultado.filas %}
+    <tr>
+      <td>{{ f.numero }}</td>
+      <td>{{ f.nombre }}</td>
+      <td>{% if f.accion == "error" %}<span class="insignia pendiente">error</span>{% else %}{{ f.accion }}{% endif %}</td>
+      <td>{{ f.entrada.tasa_iva ~ "%" if f.entrada else "" }}</td>
+      <td class="num">{{ f.entrada.precio | pesos if f.entrada else "" }}</td>
+      <td>{% if f.errores %}<ul style="margin:0;padding-left:18px">{% for e in f.errores %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}

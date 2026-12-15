@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>¿Quién atiende?</h1>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" class="tarjeta" autocomplete="off" style="max-width:420px">
+  <input type="hidden" name="siguiente" value="{{ siguiente }}">
+  <div class="fila" style="margin-bottom:12px">
+    {% for u in usuarios %}
+      <label class="casilla tarjeta" style="margin:0">
+        <input type="radio" name="usuario_id" value="{{ u.id }}" required
+          {{ "checked" if (elegido and elegido == u.id) or (not elegido and loop.first and usuarios|length == 1) }}>
+        {{ u.nombre }} <small class="tenue">({{ "dueño" if u.es_dueno else "cajero" }})</small>
+      </label>
+    {% endfor %}
+  </div>
+  <label>PIN
+    <input name="pin" type="password" inputmode="numeric" pattern="\d{4,8}" required autofocus>
+  </label>
+  <div class="fila" style="margin-top:12px"><button type="submit" class="grande">Entrar</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,5 @@
+# Se desarrolla en Windows pero se despliega en Fedora: forzar LF en el repo.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

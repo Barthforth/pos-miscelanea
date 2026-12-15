@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Fiado · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Fiado</h1>
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Por cobrar</span><br><strong class="total-grande">{{ total | pesos }}</strong></div>
+  <form method="get" action="/fiado" class="fila" style="flex:1">
+    <input name="q" value="{{ q }}" placeholder="Buscar cliente" style="flex:1;min-width:160px" autofocus>
+    <button type="submit" class="boton secundario">Buscar</button>
+  </form>
+</div>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Cliente</th><th class="num">Debe</th><th class="num">Límite</th><th class="num">Disponible</th><th></th></tr></thead>
+  <tbody>
+  {% for c in cuentas %}
+    <tr>
+      <td><a href="/fiado/{{ c.cliente.id }}">{{ c.cliente.nombre }}</a>{% if not c.cliente.activo %} <small class="insignia pendiente">baja</small>{% endif %}
+        {% if c.cliente.telefono %}<br><small class="tenue">{{ c.cliente.telefono }}</small>{% endif %}</td>
+      <td class="num"><strong>{{ c.saldo | pesos }}</strong></td>
+      <td class="num">{{ c.cliente.limite_centavos | pesos }}</td>
+      <td class="num">{{ c.disponible | pesos }}</td>
+      <td><a class="boton secundario" href="/fiado/{{ c.cliente.id }}">{{ "Abonar / ver" if c.saldo else "Ver" }}</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="tenue">{{ "Ningún cliente coincide." if q else "Todavía no hay clientes de fiado." }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if yo.es_dueno %}
+<h2 style="font-size:1.1rem;margin-top:24px">Nuevo cliente</h2>
+<form method="post" action="/fiado/clientes" class="tarjeta rejilla" autocomplete="off">
+  <label>Nombre <input name="nombre" required maxlength="80" placeholder="Doña Lupe (la de la esquina)"></label>
+  <label>Límite de fiado <input name="limite" required inputmode="decimal" placeholder="500.00"></label>
+  <label>Teléfono <input name="telefono" maxlength="20" inputmode="tel"></label>
+  <label>Notas <input name="notas" maxlength="300" placeholder="Paga los viernes"></label>
+  <div class="acciones"><button type="submit">Dar de alta</button></div>
+</form>
+<p class="tenue"><small>Al cobrar, en «Cobrar» eliges «Fiar a…». No se le puede fiar más de su límite.</small></p>
+{% endif %}
+{% endblock %}

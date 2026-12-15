@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block titulo %}Turno · POS Miscelánea{% endblock %}
+{% block contenido %}
+{% set yo = request.state.usuario %}
+<h1>Turno de caja</h1>
+
+{% if not t %}
+<div class="tarjeta">
+  <p>No hay turno abierto. Cuenta el dinero que dejas en la caja para dar cambio (el <strong>fondo</strong>) y abre el turno.</p>
+  <form method="post" action="/turno/abrir" class="fila" autocomplete="off">
+    <label>Fondo inicial <input name="fondo" inputmode="decimal" placeholder="500.00" autofocus></label>
+    <button type="submit">Abrir turno</button>
+  </form>
+</div>
+{% if yo.es_dueno %}<p><a href="/turnos">Ver cortes anteriores</a></p>{% endif %}
+{% else %}
+
+<div class="tarjeta fila" style="gap:24px">
+  <div><span class="tenue">Turno</span><br><strong>#{{ t.id }}</strong></div>
+  <div><span class="tenue">Abierto</span><br><strong>{{ t.abierto_en | hora_local }}</strong> <small class="tenue">por {{ t.abierto_por.nombre }}</small></div>
+  <div><span class="tenue">Fondo</span><br><strong>{{ t.fondo_centavos | pesos }}</strong></div>
+  <div><span class="tenue">Tickets</span><br><strong>{{ c.tickets }}</strong></div>
+  {% if yo.es_dueno %}
+  <div><span class="tenue">Vendido</span><br><strong>{{ c.ventas | pesos }}</strong></div>
+  <div><span class="tenue">Efectivo esperado</span><br><strong>{{ c.efectivo_esperado | pesos }}</strong></div>
+  {% endif %}
+  {% if c.fiado_otorgado or c.abonos_total %}
+  <div><span class="tenue">Fiado otorgado</span><br><strong>{{ c.fiado_otorgado | pesos }}</strong> <small class="tenue">(no es dinero)</small></div>
+  <div><span class="tenue">Abonos de fiado</span><br><strong>{{ c.abonos_total | pesos }}</strong></div>
+  {% endif %}
+</div>
+{% if t.automatico %}
+<div class="alerta">Este turno lo abrió el sistema porque se cobró sin turno abierto (fondo $0). Si dejaste fondo en la caja, regístralo como <em>entrada de efectivo</em>.</div>
+{% endif %}
+
+<div class="rejilla-2">
+<section>
+  <h2 style="font-size:1.1rem">Entradas y retiros de efectivo</h2>
+  <form method="post" action="/turno/movimiento" class="tarjeta rejilla" autocomplete="off">
+    <label>Tipo
+      <select name="tipo">
+        <option value="retiro">Retiro (pago a proveedor, depósito…)</option>
+        <option value="entrada">Entrada (más cambio…)</option>
+      </select>
+    </label>
+    <label>Monto <input name="monto" inputmode="decimal" required></label>
+    <label style="grid-column:1/-1">Motivo <input name="motivo" required placeholder="Pago al repartidor de pan"></label>
+    <div class="acciones"><button type="submit">Registrar</button></div>
+  </form>
+  <table>
+    <thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th>Quién</th><th class="num">Monto</th></tr></thead>
+    <tbody>
+    {% for m in t.movimientos %}
+      <tr><td>{{ m.creado_en | hora_local("%H:%M") }}</td><td>{{ tipos[m.tipo] }}</td><td>{{ m.motivo }}</td><td>{{ m.usuario.nombre }}</td>
+          <td class="num">{{ "−" if m.tipo == "retiro" }}{{ m.monto_centavos | pesos }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="tenue">Sin movimientos.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2 style="font-size:1.1rem">Hacer el corte</h2>
+  {% if espera %}<div class="alerta">Hay {{ espera | length }} ticket{{ "s" if espera | length != 1 }} en espera sin cobrar. No cuentan en el corte.</div>{% endif %}
+  <form method="post" action="/turno/cerrar" class="tarjeta" autocomplete="off"
+        onsubmit="return confirm('¿Cerrar el turno? Ya no se podrá modificar.')">
+    <p class="tenue" style="margin-top:0">Cuenta todo el efectivo de la caja (incluido el fondo) y escribe el total.
+      {% if not yo.es_dueno %}La diferencia se muestra al cerrar.{% endif %}</p>
+    <label>Efectivo contado <input name="efectivo" inputmode="decimal" required></label>
+    <label style="margin-top:8px">Total de la terminal de tarjeta <small>(el cierre que imprime la terminal; opcional)</small>
+      <input name="terminal" inputmode="decimal"></label>
+    {% if yo.es_dueno %}
+    <p class="tenue">Esperado: efectivo {{ c.efectivo_esperado | pesos }} · tarjeta {{ c.tarjeta_esperada | pesos }} · transferencia {{ c.transferencia_esperada | pesos }}</p>
+    {% endif %}
+    <label style="margin-top:8px">Notas <input name="notas"></label>
+    <div class="acciones" style="margin-top:12px"><button type="submit" class="grande">Cerrar turno</button></div>
+  </form>
+</section>
+</div>
+{% if yo.es_dueno %}<p><a href="/turnos">Ver cortes anteriores</a></p>{% endif %}
+{% endif %}
+{% endblock %}

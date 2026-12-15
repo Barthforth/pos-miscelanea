@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Importar factura · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras">← Compras</a></p>
+<h1>Importar factura de compra (XML)</h1>
+
+{% if not prop %}
+<form method="post" action="/compras/xml/subir" enctype="multipart/form-data" class="tarjeta rejilla">
+  <label>Archivo XML del CFDI <input type="file" name="archivo" accept=".xml,text/xml,application/xml" required></label>
+  <div class="acciones"><button type="submit">Ver vista previa</button></div>
+  <small class="tenue" style="grid-column:1/-1">Nada se guarda hasta que confirmes. Se aceptan CFDI 3.3 y 4.0 en pesos: facturas, complementos de pago (facturas PPD) y notas de crédito.</small>
+</form>
+{% else %}
+{% set f = prop.cfdi %}
+<div class="tarjeta">
+  <strong>{{ f.emisor_nombre }}</strong> <span class="tenue">· {{ f.emisor_rfc }}</span><br>
+  Factura {{ f.serie or "" }}{{ f.folio or "" }} del {{ f.fecha.strftime("%d/%m/%Y") }} · UUID <code>{{ f.uuid }}</code><br>
+  Pago: {{ formas.get(f.forma_pago, f.forma_pago or "—") }} · {{ f.metodo_pago or "" }}
+  {% if f.metodo_pago == "PPD" %}<span class="insignia pendiente">en parcialidades / diferido</span>{% endif %}<br>
+  Total: <strong>{{ f.total | pesos }}</strong> (IVA 16%: {{ f.iva16 | pesos }}{% if f.ieps %} · IEPS: {{ f.ieps | pesos }}{% endif %})
+</div>
+
+{% for e in prop.errores %}<div class="error">{{ e }}</div>{% endfor %}
+
+{% if not prop.errores %}
+{% include "compras/_productos.html" %}
+<form method="post" action="/compras/xml/confirmar" autocomplete="off">
+  <input type="hidden" name="token" value="{{ token }}">
+  <p class="tenue">Indica qué producto es cada concepto y cuántas unidades de venta trae cada unidad de la factura
+    (p. ej. 1 caja = 24 piezas → factor 24). Lo que elijas se recuerda para la siguiente factura de este proveedor.</p>
+  <div class="tabla-scroll">
+  <table>
+    <thead><tr><th>Concepto de la factura</th><th>Cantidad</th><th class="num">Importe sin IVA</th><th>Producto</th><th>Factor</th><th class="num">Entra · costo</th></tr></thead>
+    <tbody>
+    {% for fila in prop.filas %}
+      {% set c = fila.concepto %}
+      <tr>
+        <td>{{ c.descripcion }}<br><small class="tenue">{{ c.no_identificacion or "" }} · IVA {{ {"16": "16%", "0": "0%", "exento": "exento", "ninguno": "—"}[c.tasa_iva] }}{% if c.ieps %} · IEPS {{ c.ieps | pesos }}{% endif %}</small>
+          {% for a in fila.avisos %}<div class="alerta" style="margin:6px 0 0">{{ a }}</div>{% endfor %}
+          {% if fila.pendiente %}<div class="tenue" style="margin-top:6px">Elige el producto o marca «no es inventario».</div>{% endif %}
+          {% for e in fila.errores %}<div class="error" style="margin:6px 0 0">{{ e }}</div>{% endfor %}
+        </td>
+        <td>{{ c.cantidad_texto }} {{ c.unidad or c.clave_unidad or "" }}</td>
+        <td class="num">{{ c.neto | pesos }}</td>
+        <td style="min-width:240px">
+          <input name="producto_{{ fila.indice }}" list="lista-productos" style="width:100%"
+                 value="{{ ('#' ~ fila.producto.id ~ ' ' ~ fila.producto.nombre) if fila.producto else '' }}">
+          <label class="casilla"><input type="checkbox" name="no_inv_{{ fila.indice }}" value="1" {{ "checked" if fila.no_inventariable }}> No es inventario</label>
+          {% if fila.origen %}<small class="tenue">({{ fila.origen }})</small>{% endif %}
+        </td>
+        <td><input name="factor_{{ fila.indice }}" value="{{ fila.factor_texto }}" class="chico"></td>
+        <td class="num">
+          {% if fila.cantidad_milesimas %}{{ fila.cantidad_milesimas | existencia(fila.producto.unidad_venta) }}<br><small>{{ fila.costo | pesos }}{{ "/kg" if fila.producto.unidad_venta == "kg" }}</small>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="acciones" style="margin-top:12px">
+    <button type="submit" class="grande">Registrar compra</button>
+    <small class="tenue">Si algo está marcado en rojo, corrígelo y vuelve a presionar: se revisa de nuevo antes de guardar.</small>
+  </div>
+</form>
+{% endif %}
+<p><a href="/compras/xml/subir">Subir otro archivo</a></p>
+{% endif %}
+{% endblock %}

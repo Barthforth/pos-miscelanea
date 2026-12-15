@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Sin movimiento · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+{% include "reportes/_menu.html" %}
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="get" class="tarjeta fila">
+  <label>Sin ventas en los últimos <input type="number" name="dias" value="{{ dias }}" min="1" max="3650" class="chico"> días</label>
+  <button type="submit" class="boton secundario">Ver</button>
+  {% for d in [15, 30, 60, 90] %}<a href="?dias={{ d }}">{{ d }} días</a>{% endfor %}
+</form>
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Productos</div><strong>{{ filas | length }}</strong></div>
+  <div><div class="tenue">Dinero parado (a costo)</div><div class="total-grande">{{ valor_total | pesos }}</div></div>
+</div>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Producto</th><th>Última venta</th><th class="num">Existencia</th><th class="num">Costo</th><th class="num">Valor</th></tr></thead>
+  <tbody>
+  {% for f in filas %}
+    <tr>
+      <td><a href="/inventario/{{ f.producto.id }}">{{ f.producto.nombre }}</a></td>
+      <td>{{ f.ultima_venta | hora_local("%d/%m/%Y") if f.ultima_venta else "nunca" }}</td>
+      <td class="num">{{ f.producto.existencia_milesimas | existencia(f.producto.unidad_venta) }}</td>
+      <td class="num">{{ f.producto.costo_centavos | pesos }}</td>
+      <td class="num">{{ f.valor | pesos }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="tenue">Todos los productos activos se vendieron en ese periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

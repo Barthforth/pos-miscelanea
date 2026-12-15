@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Datos locales (base de datos, respaldos, XML) — nunca al repo
+var/
+*.db
+*.db-wal
+*.db-shm
+
+# Secretos (CSD, llaves del PAC)
+.env
+*.key
+*.cer
+*.pem
+
+# Editores / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

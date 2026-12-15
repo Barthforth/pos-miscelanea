@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Vista previa factura global · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/fiscal/global">← Factura global</a></p>
+<h1>Factura global · {{ periodicidades[periodo.periodicidad] | lower }} · {{ periodo.nombre }}</h1>
+<p class="tenue">InformacionGlobal: periodicidad {{ periodo.periodicidad }}, mes {{ "%02d" | format(periodo.mes) }}, año {{ periodo.anio }}. Plazo: {{ limite.strftime("%d/%m/%Y %H:%M") }}.</p>
+{% for e in pf.errores %}<div class="error">{{ e }}</div>{% endfor %}
+{% if pf.omitidas_en_cero %}<div class="alerta">{{ pf.omitidas_en_cero }} ticket(s) en $0.00 no se incluyen (el SAT no acepta conceptos en cero).</div>{% endif %}
+{% if pf.conceptos %}
+{% with tickets=pf.conceptos|length, base16=pf.base16, iva16=pf.iva16, base0=pf.base0, forma=pf.forma_pago %}{% include "factura_global/_cuadro.html" %}{% endwith %}
+<p class="tenue">Por forma: {% for k, m in pf.por_forma.items() %}{{ formas_sat.get(k, k) }} {{ m | pesos }}{{ " · " if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if abierto %}
+<div class="alerta">El periodo aún no termina: se podrá preparar cuando cierre.</div>
+{% elif pf.lista %}
+<form method="post" action="/fiscal/global/preparar">
+  <input type="hidden" name="dia" value="{{ periodo.inicio.isoformat() }}">
+  <button type="submit" class="grande">Preparar factura global</button>
+  <small class="tenue">Aparta estas ventas para que no se facturen dos veces. Si algo sale mal, se puede descartar.</small>
+</form>
+{% endif %}
+{% if pf.conceptos %}
+<h2 style="font-size:1.1rem">Conceptos (uno por ticket)</h2>
+<div class="tabla-scroll"><table style="max-width:760px">
+  <thead><tr><th>Ticket</th><th class="num">Importe sin IVA</th><th class="num">Base 16%</th><th class="num">IVA 16%</th><th class="num">Base 0%</th></tr></thead>
+  <tbody>{% for c in pf.conceptos %}<tr><td><a href="/ventas/{{ c.venta_id }}">{{ c.venta_id }}</a></td><td class="num">{{ c.importe | pesos }}</td><td class="num">{{ c.base16 | pesos }}</td><td class="num">{{ c.iva16 | pesos }}</td><td class="num">{{ c.base0 | pesos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

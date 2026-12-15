@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Mermas · POS Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Reportes</h1>
+{% include "reportes/_menu.html" %}
+{% include "reportes/_periodo.html" %}
+<div class="tarjeta fila" style="gap:24px">
+  <div><div class="tenue">Total a costo</div><div class="total-grande">{{ r.total | pesos }}</div></div>
+  {% for clave, nombre in causas.items() %}<div><div class="tenue">{{ nombre }}</div><strong>{{ r.por_causa[clave] | pesos }}</strong></div>{% endfor %}
+</div>
+{% if r.sin_costo %}<div class="alerta">{{ r.sin_costo }} merma{{ "s" if r.sin_costo != 1 }} sin valuar: el producto no tenía costo cuando se registró.</div>{% endif %}
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha</th><th>Producto</th><th class="num">Cantidad</th><th>Causa</th><th>Nota</th><th>Quién</th><th class="num">Valor</th></tr></thead>
+  <tbody>
+  {% for m in r.movimientos %}
+    <tr>
+      <td>{{ m.creado_en | hora_local }}</td>
+      <td><a href="/inventario/{{ m.producto_id }}">{{ m.producto.nombre }}</a></td>
+      <td class="num">{{ (-m.cantidad_milesimas) | existencia(m.producto.unidad_venta) }}</td>
+      <td>{{ causas[m.causa] }}</td>
+      <td>{{ m.motivo or "" }}</td>
+      <td>{{ m.usuario.nombre if m.usuario else "" }}</td>
+      <td class="num">{% set v = valor(m) %}{{ v | pesos if v is not none else "—" }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="tenue">Sin mermas en el periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

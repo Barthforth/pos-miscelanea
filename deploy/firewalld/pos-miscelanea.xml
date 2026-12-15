@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Servicio de firewalld para el POS: solo el puerto de la app. Lo instala abrir-puerto.sh. -->
+<service>
+  <short>POS Miscelanea</short>
+  <description>Punto de venta local: la caja y el celular del dueño por el Wi-Fi de la tienda.</description>
+  <port protocol="tcp" port="8000"/>
+</service>

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block titulo %}Compra {{ c.id }} · POS Miscelánea{% endblock %}
+{% block contenido %}
+<p><a href="/compras">← Compras</a></p>
+<h1>Compra {{ c.id }} {% if c.estado == "cancelada" %}<span class="insignia">cancelada</span>{% endif %}</h1>
+
+<div class="tarjeta">
+  <p>
+    <strong>{{ c.proveedor.nombre if c.proveedor else "Sin proveedor" }}</strong>
+    {% if c.proveedor and c.proveedor.rfc %}<span class="tenue">· {{ c.proveedor.rfc }}</span>{% endif %}<br>
+    Fecha: {{ c.fecha.strftime("%d/%m/%Y") }} ·
+    {% if c.con_cfdi %}Factura {{ c.serie or "" }}{{ c.folio or "" }} · UUID <code>{{ c.uuid }}</code>{% else %}Sin factura{% endif %}<br>
+    Pago: {{ formas.get(c.forma_pago, c.forma_pago or "—") }}
+    {% if c.metodo_pago %} · {{ c.metodo_pago }}{% endif %}
+    {% if c.fecha_pago %} · pagada el {{ c.fecha_pago.strftime("%d/%m/%Y") }}{% elif c.con_cfdi %} · <span class="insignia pendiente">pago pendiente (PPD)</span>{% endif %}<br>
+    <small class="tenue">Registró {{ c.usuario.nombre }} el {{ c.registrada_en | hora_local }}</small>
+  </p>
+  {% if c.notas %}<p>{{ c.notas }}</p>{% endif %}
+  {% if c.estado == "cancelada" %}
+    <div class="error">Cancelada el {{ c.cancelada_en | hora_local }} por {{ c.cancelada_por.nombre }}: {{ c.motivo_cancelacion }}</div>
+  {% endif %}
+</div>
+
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Concepto</th><th>Cantidad</th><th>Producto</th><th class="num">Entró</th><th class="num">Costo (sin IVA)</th>{% if c.con_cfdi %}<th>IVA</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for lin in c.lineas %}
+    <tr>
+      <td>{{ lin.descripcion }}{% if lin.no_identificacion %}<br><small class="tenue">{{ lin.no_identificacion }}</small>{% endif %}</td>
+      <td>{{ lin.cantidad_documento or "" }}{% if lin.clave_unidad %} <small class="tenue">{{ lin.clave_unidad }}</small>{% endif %}</td>
+      <td>{% if lin.producto %}<a href="/inventario/{{ lin.producto.id }}">{{ lin.producto.nombre }}</a>{% else %}<span class="tenue">no es inventario</span>{% endif %}</td>
+      <td class="num">{{ lin.cantidad_milesimas | existencia(lin.producto.unidad_venta) if lin.producto else "" }}</td>
+      <td class="num">{{ lin.importe_centavos | pesos }}</td>
+      {% if c.con_cfdi %}<td>{{ {"16": "16%", "0": "0%", "exento": "Exento", "ninguno": "—"}[lin.tasa_iva] if lin.tasa_iva else "" }}</td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if c.con_cfdi %}
+<div class="tarjeta" style="margin-top:16px;max-width:520px">
+  <strong>Totales de la factura</strong>
+  <table>
+    <tr><td>Subtotal</td><td class="num">{{ c.subtotal_centavos | pesos }}</td></tr>
+    {% if c.descuento_centavos %}<tr><td>Descuento</td><td class="num">−{{ c.descuento_centavos | pesos }}</td></tr>{% endif %}
+    {% if c.ieps_centavos %}<tr><td>IEPS</td><td class="num">{{ c.ieps_centavos | pesos }}</td></tr>{% endif %}
+    <tr><td>Base 16%</td><td class="num">{{ c.base16_centavos | pesos }}</td></tr>
+    <tr><td>IVA 16%</td><td class="num">{{ c.iva16_centavos | pesos }}</td></tr>
+    <tr><td>Base 0%</td><td class="num">{{ c.base0_centavos | pesos }}</td></tr>
+    {% if c.exento_centavos %}<tr><td>Exento</td><td class="num">{{ c.exento_centavos | pesos }}</td></tr>{% endif %}
+    {% if c.retenciones_centavos %}<tr><td>Retenciones</td><td class="num">−{{ c.retenciones_centavos | pesos }}</td></tr>{% endif %}
+    <tr><th>Total</th><th class="num">{{ c.total_centavos | pesos }}</th></tr>
+  </table>
+  {% if c.archivo_xml %}<small class="tenue">XML guardado en <code>{{ c.archivo_xml }}</code> (carpeta de datos).</small>{% endif %}
+</div>
+{% else %}
+<p><strong>Total pagado: {{ c.total_centavos | pesos }}</strong></p>
+{% endif %}
+
+{% if c.con_cfdi %}
+<h2 style="font-size:1.1rem">Pagos (para el IVA acreditable)</h2>
+<div class="tabla-scroll">
+<table>
+  <thead><tr><th>Fecha de pago</th><th>Origen</th><th>Forma</th><th class="num">Pagado</th><th class="num">IVA 16%</th><th></th></tr></thead>
+  <tbody>
+  {% for p in pagos %}
+    <tr {% if p.estado == "anulado" %}class="tenue"{% endif %}>
+      <td>{{ p.fecha_pago.strftime("%d/%m/%Y") }}</td>
+      <td>{% if p.origen == "pue" %}PUE (pagada al emitirse){% else %}Complemento <code>{{ p.uuid_complemento }}</code>{% if p.num_parcialidad %} · parcialidad {{ p.num_parcialidad }}{% endif %}{% endif %}</td>
+      <td>{{ formas.get(p.forma_pago, p.forma_pago or "—") }}</td>
+      <td class="num">{{ p.monto_centavos | pesos }}</td>
+      <td class="num">{{ p.iva16_centavos | pesos }}{% if p.iva_proporcional %} <span class="insignia" title="El complemento no desglosa el IVA: se calculó en proporción a lo pagado">proporcional</span>{% endif %}</td>
+      <td>{% if p.estado == "anulado" %}<span class="insignia">anulado</span> <small>{{ p.motivo_anulacion }}</small>
+          {% elif p.origen == "complemento" %}
+          <details><summary>Anular</summary>
+            <form method="post" action="/compras/pagos/anular" class="fila" style="margin-top:6px">
+              <input type="hidden" name="uuid" value="{{ p.uuid_complemento }}"><input type="hidden" name="compra_id" value="{{ c.id }}">
+              <input name="motivo" required minlength="3" placeholder="Motivo"><button type="submit" class="peligro">Anular complemento</button>
+            </form></details>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="tenue">{% if c.metodo_pago == "PPD" %}Sin pagos: sube el complemento de pago del proveedor en «Importar factura (XML)».{% else %}Sin pagos registrados.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p>Pagado: <strong>{{ pagado | pesos }}</strong> de {{ c.total_centavos | pesos }}{% if pagado < c.total_centavos and c.estado == "registrada" %} · saldo {{ (c.total_centavos - pagado) | pesos }}{% endif %}</p>
+{% endif %}
+
+{% if c.estado == "registrada" %}
+<details class="tarjeta" style="max-width:520px">
+  <summary>Cancelar esta compra</summary>
+  <form method="post" action="/compras/{{ c.id }}/cancelar" class="rejilla" style="margin-top:12px" autocomplete="off">
+    <label>Motivo <input name="motivo" required minlength="3" maxlength="300"></label>
+    <div class="acciones"><button type="submit" class="peligro">Cancelar compra</button></div>
+    <small class="tenue" style="grid-column:1/-1">Se retira del inventario lo que entró con esta compra. El costo de los productos no se regresa al anterior.</small>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Hoy · Miscelánea{% endblock %}
+{% block contenido %}
+<div class="entre"><h1>Hoy, {{ ahora.strftime("%d/%m/%Y") }}</h1><span class="tenue">{{ ahora.strftime("%H:%M") }}</span></div>
+
+{% for g in globales %}
+  <div class="{{ 'error' if g.vencido else 'alerta' }}">Factura global pendiente del {{ g.periodo.nombre }}{{ " (plazo vencido)" if g.vencido }}. Se prepara en la caja.</div>
+{% endfor %}
+{% if por_acabarse %}
+  <div class="alerta"><a href="/m/inventario">{{ por_acabarse }} producto(s) por acabarse</a></div>
+{% endif %}
+
+<div class="tarjeta">
+  <small class="tenue">Vendido hoy</small>
+  <div class="grande">{{ r.total | pesos }}</div>
+  <div class="tenue">{{ r.tickets }} ticket(s){% if r.canceladas %} · {{ r.canceladas }} cancelado(s){% endif %}{% if r.tickets %} · promedio {{ (r.total // r.tickets) | pesos }}{% endif %}</div>
+  <div class="cifras" style="margin-top:10px">
+    {% for clave, nombre in formas.items() %}
+      <div><small>{{ nombre }}</small><strong>{{ r.por_forma[clave] | pesos }}</strong></div>
+    {% endfor %}
+    <div><small>Tasa 16% (IVA {{ r.iva16 | pesos }})</small><strong>{{ r.total16 | pesos }}</strong></div>
+    <div><small>Tasa 0%</small><strong>{{ r.total0 | pesos }}</strong></div>
+  </div>
+</div>
+
+{% if fiado_por_cobrar %}
+<div class="tarjeta"><small class="tenue">Fiado por cobrar (todos los clientes)</small><div class="grande">{{ fiado_por_cobrar | pesos }}</div></div>
+{% endif %}
+
+<div class="tarjeta">
+  {% if turno %}
+    <div class="entre"><strong>Turno abierto</strong><span class="tenue">desde {{ turno.abierto_en | hora_local("%d/%m %H:%M") }}</span></div>
+    <div class="tenue">Abrió {{ turno.abierto_por.nombre }}{% if turno.automatico %} · <span class="insignia">automático</span>{% endif %}</div>
+    <div class="cifras" style="margin-top:10px">
+      <div><small>Efectivo que debe haber</small><strong>{{ corte.efectivo_esperado | pesos }}</strong></div>
+      <div><small>Tarjeta</small><strong>{{ corte.tarjeta_esperada | pesos }}</strong></div>
+      <div><small>Fondo inicial</small><strong>{{ corte.fondo | pesos }}</strong></div>
+      <div><small>Entradas / retiros</small><strong>{{ corte.entradas | pesos }} / {{ corte.retiros | pesos }}</strong></div>
+      {% if corte.fiado_otorgado or corte.abonos_total %}<div><small>Fiado / abonos del turno</small><strong>{{ corte.fiado_otorgado | pesos }} / {{ corte.abonos_total | pesos }}</strong></div>{% endif %}
+    </div>
+  {% else %}
+    <strong>Sin turno abierto</strong>
+  {% endif %}
+</div>
+
+<div class="entre"><h2>Últimos tickets</h2><a href="/m/ventas">Ver todos</a></div>
+<ul class="lista">
+  {% for v in ultimas %}
+    <li><a href="/m/ventas/{{ v.id }}">
+      <span>#{{ v.id }} · {{ v.pagada_en | hora_local("%H:%M") }} <span class="tenue">{{ v.pagos | map(attribute="forma") | join(" + ") }}</span></span>
+      <span class="num">{% if v.estado == "cancelada" %}<s>{{ v.total_centavos | pesos }}</s> <span class="insignia">cancelada</span>{% else %}{{ v.total_centavos | pesos }}{% endif %}</span>
+    </a></li>
+  {% else %}
+    <li class="tenue">Sin ventas hoy.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

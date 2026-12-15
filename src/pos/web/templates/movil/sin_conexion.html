@@ -1,0 +1,11 @@
+{% extends "movil/base.html" %}
+{% block titulo %}Sin conexión · Miscelánea{% endblock %}
+{% block contenido %}
+<h1>Sin conexión con la caja</h1>
+<div class="alerta">No se pudo llegar a la laptop de la caja.</div>
+<ul>
+  <li>Revisa que el celular esté conectado al Wi-Fi del negocio.</li>
+  <li>Revisa que la laptop esté prendida y el sistema abierto.</li>
+</ul>
+<p><a href="/m" class="boton">Reintentar</a></p>
+{% endblock %}
